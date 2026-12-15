@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clips Admin — Dolo45 Clips</title>
+<meta name="description" content="Clips admin for Dolo45 Clips. Wesley (Dolo45) signs in with his PIN and removes clips.">
+<style>
+  :root { --gold: #d4af37; --gold-dim: #9a7b24; --bg: #0c0c0e; --card: #16161a; --line: #2a2a30; --text: #f2ede3; --muted: #a9a49a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: Georgia, 'Times New Roman', serif; line-height: 1.6; }
+  a { color: var(--gold); }
+  header { text-align: center; padding: 40px 20px 20px; background: linear-gradient(180deg, #1a1405, var(--bg)); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 2rem; margin: 0; letter-spacing: 2px; color: var(--gold); }
+  header p { color: var(--muted); margin-top: 8px; }
+  main { max-width: 720px; margin: 0 auto; padding: 0 20px 80px; }
+  section { margin-top: 36px; }
+  h2 { color: var(--gold); border-bottom: 1px solid var(--gold-dim); padding-bottom: 8px; font-size: 1.4rem; letter-spacing: 1px; }
+  .note { color: var(--muted); font-size: .9rem; font-style: italic; }
+  .btn { background: var(--gold); color: #111; border: 0; border-radius: 8px; padding: 10px 20px; font-size: 1rem; font-weight: bold; cursor: pointer; }
+  .btn:hover { background: #e5c04a; }
+  .btn.danger { background: transparent; color: #e08a8a; border: 1px solid #6e2f2f; padding: 6px 12px; font-size: .9rem; }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  form { display: grid; gap: 10px; }
+  form input { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0f0f12; color: var(--text); font-size: 1rem; font-family: inherit; }
+  label { font-size: .9rem; color: var(--muted); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 12px; }
+  .item h3 { margin: 0 0 4px; font-size: 1.1rem; }
+  .item .meta { color: var(--gold); font-weight: bold; } .item .when { color: var(--muted); font-size: .85rem; margin-left: 8px; }
+  .item .by { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+  .item .link { margin-top: 6px; word-break: break-all; }
+  .item .actions { margin-top: 10px; }
+  footer { text-align: center; color: var(--muted); font-size: .9rem; padding: 30px 20px; border-top: 1px solid var(--line); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CLIPS ADMIN</h1>
+  <p>Dolo45 Clips &mdash; for Wesley (Dolo45)</p>
+</header>
+<main>
+  <section id="login-section">
+    <h2>Sign in</h2>
+    <p>Enter the clips PIN Wesley set. Only he can sign in here.</p>
+    <form id="login-form">
+      <label for="pin">Clips PIN</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required>
+      <div><button class="btn" type="submit">Sign in</button></div>
+      <div id="login-status" class="note" role="status"></div>
+    </form>
+  </section>
+
+  <div id="panel" class="hidden">
+    <section>
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="flex:1;">Clips on the page</h2>
+        <button class="btn ghost" id="signout-btn" type="button">Sign out</button>
+      </div>
+      <p class="note">If a clip doesn&rsquo;t belong here, you can remove it. That only takes it off this page.</p>
+      <div id="clip-admin-list"><p class="note">Loading&hellip;</p></div>
+    </section>
+  </div>
+</main>
+<footer>
+  <a href="/">Back to the clips feed</a>
+</footer>
+<script>
+(function () {
+  var KEY = 'dolo45-clips-admin-token';
+  var token = sessionStorage.getItem(KEY) || '';
+  var loginSection = document.getElementById('login-section');
+  var panel = document.getElementById('panel');
+
+  function headers() {
+    return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+  }
+
+  function showPanel(show) {
+    loginSection.classList.toggle('hidden', show);
+    panel.classList.toggle('hidden', !show);
+    if (show) loadClips();
+  }
+
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function when(d) {
+    var dt = d ? new Date(d) : null;
+    return dt && !isNaN(dt) ? dt.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+  }
+
+  document.getElementById('login-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var st = document.getElementById('login-status');
+    var pin = document.getElementById('pin').value;
+    st.textContent = 'Signing in\u2026';
+    try {
+      var r = await fetch('/api/admin/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin: pin })
+      });
+      var data = await r.json().catch(function () { return {}; });
+      if (!r.ok) { st.textContent = data.error || 'That PIN did not work.'; return; }
+      token = data.token;
+      sessionStorage.setItem(KEY, token);
+      document.getElementById('pin').value = '';
+      st.textContent = '';
+      showPanel(true);
+    } catch (err) {
+      st.textContent = 'Could not sign in right now — please try again.';
+    }
+  });
+
+  document.getElementById('signout-btn').addEventListener('click', function () {
+    token = '';
+    sessionStorage.removeItem(KEY);
+    showPanel(false);
+  });
+
+  async function loadClips() {
+    var list = document.getElementById('clip-admin-list');
+    try {
+      var r = await fetch('/api/admin/clips', { headers: headers() });
+      if (r.status === 401) { token = ''; sessionStorage.removeItem(KEY); showPanel(false); return; }
+      var data = await r.json();
+      if (!Array.isArray(data) || !data.length) {
+        list.innerHTML = '<p class="note">No clips yet.</p>';
+        return;
+      }
+      list.innerHTML = data.map(function (c) {
+        return '<div class="item"><h3>' + esc(c.title) + '</h3>' +
+          '<div><span class="meta">' + esc(c.gamer) + ' &middot; ' + esc(c.game) + '</span><span class="when">' + esc(when(c.createdAt)) + '</span></div>' +
+          '<div class="by">Posted by ' + esc(c.submittedBy || 'Anonymous') + '</div>' +
+          '<div class="link"><a href="' + esc(c.clipUrl) + '" target="_blank" rel="noopener">' + esc(c.clipUrl) + '</a></div>' +
+          '<div class="actions"><button class="btn danger" data-del-clip="' + esc(c.id) + '" type="button">Delete</button></div></div>';
+      }).join('');
+    } catch (err) {
+      list.innerHTML = '<p class="note">Clips could not load right now.</p>';
+    }
+  }
+
+  document.addEventListener('click', async function (e) {
+    var del = e.target.closest('[data-del-clip]');
+    if (!del) return;
+    try {
+      var r = await fetch('/api/admin/clips/' + encodeURIComponent(del.dataset.delClip), {
+        method: 'DELETE', headers: headers()
+      });
+      if (r.status === 401) { token = ''; sessionStorage.removeItem(KEY); showPanel(false); return; }
+      if (!r.ok) { alert('That did not delete — please try again.'); return; }
+      loadClips();
+    } catch (err) {
+      alert('That did not delete — please try again.');
+    }
+  });
+
+  if (token) showPanel(true);
+})();
+</script>
+</body>
+</html>

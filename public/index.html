@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dolo45 Clips — Clip the Game, Get Paid</title>
+<meta name="description" content="Dolo45 Clips — the clips feed from Wesley Robinson (Dolo45). Post the best gaming clips, find out who to clip, and learn how clipping pays.">
+<style>
+  :root { --gold: #d4af37; --gold-dim: #9a7b24; --bg: #0c0c0e; --card: #16161a; --line: #2a2a30; --text: #f2ede3; --muted: #a9a49a; --green: #3fae5a; --red: #e08a8a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: Georgia, 'Times New Roman', serif; line-height: 1.6; }
+  a { color: var(--gold); }
+  header { text-align: center; padding: 48px 20px 24px; background: linear-gradient(180deg, #1a1405, var(--bg)); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 2.4rem; margin: 0; letter-spacing: 2px; color: var(--gold); }
+  header p { color: var(--muted); margin-top: 8px; max-width: 640px; margin-left: auto; margin-right: auto; }
+  main { max-width: 760px; margin: 0 auto; padding: 0 20px 80px; }
+  section { margin-top: 40px; }
+  h2 { color: var(--gold); border-bottom: 1px solid var(--gold-dim); padding-bottom: 8px; font-size: 1.4rem; letter-spacing: 1px; }
+  h3 { color: var(--text); margin-bottom: 4px; }
+  .note { color: var(--muted); font-size: .9rem; font-style: italic; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; }
+  .btn { background: var(--gold); color: #111; border: 0; border-radius: 8px; padding: 10px 20px; font-size: 1rem; font-weight: bold; cursor: pointer; }
+  .btn:hover { background: #e5c04a; }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  form { display: grid; gap: 10px; }
+  form input { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0f0f12; color: var(--text); font-size: 1rem; font-family: inherit; }
+  label { font-size: .9rem; color: var(--muted); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .clip { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-bottom: 12px; }
+  .clip h3 { margin: 0 0 4px; font-size: 1.15rem; }
+  .clip .meta { color: var(--gold); font-weight: bold; }
+  .clip .when { color: var(--muted); font-size: .85rem; margin-left: 8px; }
+  .clip .by { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+  .clip .link { margin-top: 8px; word-break: break-all; }
+  .clip .push { margin-top: 6px; font-weight: bold; }
+  .cta-row { margin-top: 18px; }
+  .cta-row .note { margin-top: 8px; }
+  .gamer { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; }
+  .gamer .name { font-size: 1.1rem; font-weight: bold; color: var(--gold); }
+  .gamer .where { color: var(--muted); font-size: .9rem; }
+  .gamer p { margin: 4px 0 0; }
+  .gamer .rule { color: var(--text); font-style: italic; }
+  .gta { background: #1a1405; border: 1px solid var(--gold-dim); border-radius: 10px; padding: 16px 20px; margin-top: 16px; }
+  .gta strong { color: var(--gold); }
+  .pay-table { width: 100%; border-collapse: collapse; }
+  .pay-table td, .pay-table th { border-bottom: 1px solid var(--line); padding: 10px 8px; text-align: left; vertical-align: top; }
+  .pay-table th { color: var(--gold); }
+  .pay-table td.num { white-space: nowrap; color: var(--green); font-weight: bold; }
+  .warn { background: #2a1414; border: 1px solid #6e2f2f; border-radius: 10px; padding: 16px 20px; }
+  .warn h3 { color: var(--red); margin-top: 0; }
+  .top3 { background: var(--card); border: 1px solid var(--gold-dim); border-radius: 10px; padding: 16px 20px; margin-bottom: 12px; }
+  .top3 .rank { font-size: 1.6rem; color: var(--gold); font-weight: bold; }
+  .top3 .name { font-size: 1.25rem; font-weight: bold; }
+  .top3 .platform { color: var(--gold); font-weight: bold; }
+  .top3 .viewers { color: var(--muted); font-size: .9rem; }
+  .top3 .best { margin-top: 8px; }
+  .top3 .best a { display: block; margin-top: 4px; }
+  .channel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px; margin-bottom: 10px; }
+  .channel .cname { font-weight: bold; }
+  .channel .status { float: right; font-size: .85rem; font-weight: bold; }
+  .channel .status.ready { color: var(--green); }
+  .channel .status.needs-setup { color: var(--red); }
+  .channel .status.worker { color: var(--gold); }
+  .channel .status.not-supported { color: var(--muted); }
+  .profile { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; display: flex; gap: 14px; align-items: center; }
+  .profile img { width: 56px; height: 56px; object-fit: cover; border-radius: 50%; border: 2px solid var(--gold); flex-shrink: 0; }
+  .profile .pname { font-size: 1.1rem; font-weight: bold; color: var(--gold); }
+  .profile p { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
+  .channel p { margin: 6px 0 0; color: var(--muted); font-size: .9rem; }
+  footer { text-align: center; color: var(--muted); font-size: .9rem; padding: 30px 20px; border-top: 1px solid var(--line); }
+  footer a.admin-link { color: var(--muted); text-decoration: none; font-size: .85rem; }
+  footer a.admin-link:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <h1>DOLO45 CLIPS</h1>
+  <p>Clip the game, get paid. The best gaming moments, who to clip, and how the money works — from Wesley Robinson (Dolo45).</p>
+  <div class="cta-row"><a class="btn" href="https://contentrewards.com/c/campaigns/78632a7e-a207-495a-aeae-aecaad4fa3c3" target="_blank" rel="noopener">Get Paid — Push Your Clips to Whop</a>
+  <p class="note">Post your clip on TikTok or YouTube first, then hit the button and submit the link on Whop — Clixmas x Buffalo Wild Wings pays $1 per 1,000 views, up to $500 a clip.</p></div>
+</header>
+<main>
+
+  <section id="top-streamers">
+    <h2>Top 3 Streamers Right Now</h2>
+    <p class="note">The program watches YouTube, Twitch and Kick across the popular games — GTA, Fortnite, Call of Duty and whatever else is hot — and pulls the best clips from the top 3 live streamers. Refreshes every 15 minutes.</p>
+    <div id="top3-list"><p class="note">Checking who is live&hellip;</p></div>
+  </section>
+
+  <section id="submit">
+    <h2>Submit a Clip</h2>
+    <p class="note">Paste a link to a clip that already lives on YouTube, TikTok, or Twitch. No uploads — just the link.</p>
+    <form id="clip-form" class="card">
+      <label for="clip-title">Clip title</label>
+      <input id="clip-title" type="text" maxlength="120" placeholder="e.g. Speed loses it after a 1v5 clutch" required>
+      <label for="clip-gamer">Gamer / streamer</label>
+      <input id="clip-gamer" type="text" maxlength="80" placeholder="e.g. IShowSpeed" required>
+      <label for="clip-game">Game</label>
+      <input id="clip-game" type="text" maxlength="80" placeholder="e.g. Fortnite" required>
+      <label for="clip-url">Clip link (YouTube, TikTok, or Twitch)</label>
+      <input id="clip-url" type="url" maxlength="1000" placeholder="https://&hellip;" required>
+      <label for="clip-by">Your name (optional)</label>
+      <input id="clip-by" type="text" maxlength="80" placeholder="e.g. Dolo45">
+      <div><button class="btn" type="submit">Post the clip</button></div>
+      <div id="clip-status" class="note" role="status"></div>
+    </form>
+  </section>
+
+  <section id="feed">
+    <h2>The Feed</h2>
+    <div class="row">
+      <label for="filter-gamer">Filter by gamer</label>
+      <input id="filter-gamer" type="text" maxlength="80" placeholder="e.g. Kai Cenat">
+      <label for="filter-game">Filter by game</label>
+      <input id="filter-game" type="text" maxlength="80" placeholder="e.g. GTA VI">
+      <button class="btn ghost" id="filter-btn" type="button">Filter</button>
+      <button class="btn ghost" id="clear-btn" type="button">Clear</button>
+    </div>
+    <div id="clip-list" style="margin-top: 16px;"><p class="note">Loading clips&hellip;</p></div>
+  </section>
+
+  <section id="publish-channels">
+    <h2>Auto-Publish — Your Channels</h2>
+    <p class="note">Every top clip gets queued for all your channels. Discord posts straight from the app; the rest go out through the posting worker or once the channel is connected.</p>
+    <div id="channel-list"><p class="note">Loading channels&hellip;</p></div>
+  </section>
+
+  <section id="profiles">
+    <h2>Clipper Profiles</h2>
+    <p class="note">Your own page on Dolo45 Clips — your picture, your theme song, your clips. Post clips with your profile name and they show up on your page.</p>
+    <div id="profile-list"><p class="note">Loading profiles&hellip;</p></div>
+    <h3>Make your page</h3>
+    <form id="profile-form" class="card">
+      <label for="profile-name">Profile name</label>
+      <input id="profile-name" type="text" maxlength="40" placeholder="e.g. Dolo45" required>
+      <label for="profile-pin">Profile PIN (4–32 characters — you need it to edit your page)</label>
+      <input id="profile-pin" type="password" maxlength="32" placeholder="Pick a PIN you will remember" required>
+      <label for="profile-avatar">Profile picture link (https image: png, jpg, webp or gif)</label>
+      <input id="profile-avatar" type="url" maxlength="1000" placeholder="https://&hellip;.jpg">
+      <label for="profile-theme">Theme song link (YouTube, SoundCloud, BandLab or Spotify)</label>
+      <input id="profile-theme" type="url" maxlength="1000" placeholder="https://&hellip;">
+      <label for="profile-theme-title">Theme song name (optional)</label>
+      <input id="profile-theme-title" type="text" maxlength="120" placeholder="e.g. Baddest on the planet — Dolo45">
+      <label for="profile-bio">Bio (optional, 200 characters)</label>
+      <input id="profile-bio" type="text" maxlength="200" placeholder="Tell people who you are">
+      <div><button class="btn" type="submit">Create my page</button></div>
+      <div id="profile-status" class="note" role="status"></div>
+    </form>
+    <h3>Edit my page</h3>
+    <form id="profile-edit-form" class="card">
+      <label for="edit-name">Profile name</label>
+      <input id="edit-name" type="text" maxlength="40" placeholder="Your profile name" required>
+      <label for="edit-pin">Profile PIN</label>
+      <input id="edit-pin" type="password" maxlength="32" placeholder="Your profile PIN" required>
+      <label for="edit-avatar">Profile picture link</label>
+      <input id="edit-avatar" type="url" maxlength="1000" placeholder="https://&hellip;.jpg">
+      <label for="edit-theme">Theme song link</label>
+      <input id="edit-theme" type="url" maxlength="1000" placeholder="https://&hellip;">
+      <label for="edit-theme-title">Theme song name</label>
+      <input id="edit-theme-title" type="text" maxlength="120" placeholder="Song name">
+      <label for="edit-bio">Bio</label>
+      <input id="edit-bio" type="text" maxlength="200" placeholder="Tell people who you are">
+      <div><button class="btn" type="submit">Save changes</button></div>
+      <div id="edit-status" class="note" role="status"></div>
+    </form>
+  </section>
+
+  <section id="top-gamers">
+    <h2>Top Gamers to Clip</h2>
+    <p class="note">These are the streamers whose moments travel the furthest. Clip them, post fast, and give credit.</p>
+
+    <div class="gamer"><div><span class="name">IShowSpeed</span> <span class="where">YouTube / TikTok / Twitch</span></div>
+      <p>The most-clipped streamer alive. His reactions and IRL chaos are built for short clips.</p></div>
+
+    <div class="gamer"><div><span class="name">Kai Cenat</span> <span class="where">Twitch</span></div>
+      <p>Twitch #1. His subathons and big events make moments that run the whole internet for days.</p></div>
+
+    <div class="gamer"><div><span class="name">xQc</span> <span class="where">Kick / Twitch</span></div>
+      <p>One of the biggest reaction streamers ever. <span class="rule">His rule: wait 24 hours after a stream, and don&rsquo;t repost what his official channels already post.</span></p></div>
+
+    <div class="gamer"><div><span class="name">Jynxzi</span> <span class="where">Twitch</span></div>
+      <p>Rainbow Six Siege&rsquo;s biggest name. Clutch plays and rage moments clip themselves.</p></div>
+
+    <div class="gamer"><div><span class="name">CaseOh</span> <span class="where">Twitch / TikTok</span></div>
+      <p>Horror and variety. His jump-scare reactions and one-liners do numbers on TikTok.</p></div>
+
+    <div class="gamer"><div><span class="name">N3on</span> <span class="where">Kick / YouTube</span></div>
+      <p>Big IRL and reaction streamer. <span class="rule">He pays clippers $40 per 100,000 views.</span></p></div>
+
+    <div class="gamer"><div><span class="name">Adin Ross</span> <span class="where">Kick</span></div>
+      <p>Kick&rsquo;s biggest name. Collabs and celebrity moments are his best clips.</p></div>
+
+    <div class="gamer"><div><span class="name">Ibai Llanos</span> <span class="where">Twitch</span></div>
+      <p>Spanish-language giant — home of La Velada, the biggest boxing event on Twitch.</p></div>
+
+    <div class="gamer"><div><span class="name">Ninja</span> <span class="where">Twitch / YouTube</span></div>
+      <p>The Fortnite legend. Still one of the most recognizable names in gaming.</p></div>
+
+    <div class="gamer"><div><span class="name">Valkyrae</span> <span class="where">YouTube / Twitch</span></div>
+      <p>Brand-safe, variety, huge crossover audience. Her clips play well everywhere.</p></div>
+
+    <div class="gamer"><div><span class="name">WestCol</span> <span class="where">Kick</span></div>
+      <p>Spanish-language star on Kick. Big IRL and music crossover moments.</p></div>
+
+    <div class="gamer"><div><span class="name">Hasan Piker</span> <span class="where">Twitch / YouTube</span></div>
+      <p>Commentary king. His takes on the news and the internet spark clips that travel far beyond gaming.</p></div>
+
+    <div class="gta"><strong>GTA VI is the game of the moment</strong> — clip GTA VI moments first. When the biggest game in the world drops, the first clips win the feed.</div>
+  </section>
+
+  <section id="how-clipping-pays">
+    <h2>How Clipping Pays</h2>
+    <p class="note">Real numbers. No hype — this is what the platforms actually pay, and where the money really comes from.</p>
+    <table class="pay-table">
+      <tr><th>Where the money comes from</th><th>What it pays</th></tr>
+      <tr><td><a href="https://contentrewards.com/c/discover" target="_blank" rel="noopener">Whop / Content Rewards</a></td><td class="num">~$1 per 1,000 views</td><td>From clip one — no follower threshold. Minus a 10% platform fee.</td></tr>
+      <tr><td>TikTok Creator Rewards</td><td class="num">Reposts don&rsquo;t earn</td><td>Only original videos 1 minute or longer earn. Reposted clips are excluded.</td></tr>
+      <tr><td>YouTube Shorts</td><td class="num">~$70&ndash;$200 per 1M views</td><td>Ad revenue share on Shorts views.</td></tr>
+      <tr><td>Facebook Content Monetization</td><td class="num">Invite-only</td><td>You can&rsquo;t apply — Facebook has to invite your page.</td></tr>
+      <tr><td>Instagram Reels</td><td class="num">Nothing per view</td><td>Instagram pays nothing per view. Reels are for reach, not direct pay.</td></tr>
+      <tr><td>Clipping as a service</td><td class="num">$40&ndash;$75 per clip</td><td>Sell your clipping skills to a streamer or a brand — paid per clip, not per view.</td></tr>
+      <tr><td>Brand deals</td><td class="num">Once you have reach</td><td>Brands pay once your page has the audience. Reach first, deals second.</td></tr>
+    </table>
+  </section>
+
+  <section id="scam-warning">
+    <div class="warn">
+      <h3>Watch out for scams</h3>
+      <p><strong>Never pay to join a clip program.</strong> Legit clip programs are free — they take their cut out of what you earn, they don&rsquo;t charge you to get in.</p>
+      <p>&ldquo;Guaranteed viral&rdquo; sellers are scams. Nobody can guarantee a clip goes viral. If someone&rsquo;s selling you a guarantee, they&rsquo;re selling you a lie.</p>
+    </div>
+  </section>
+
+</main>
+<footer>
+  <p>Dolo45 Clips &mdash; Wesley Robinson (Dolo45)</p>
+  <p><a class="admin-link" href="/admin">Clips admin</a></p>
+</footer>
+<script>
+(function () {
+  var list = document.getElementById('clip-list');
+  var form = document.getElementById('clip-form');
+  var statusEl = document.getElementById('clip-status');
+
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function when(d) {
+    var dt = d ? new Date(d) : null;
+    return dt && !isNaN(dt) ? dt.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+  }
+
+  async function loadClips() {
+    var gamer = document.getElementById('filter-gamer').value.trim();
+    var game = document.getElementById('filter-game').value.trim();
+    var qs = new URLSearchParams();
+    if (gamer) qs.set('gamer', gamer);
+    if (game) qs.set('game', game);
+    var url = '/api/clips' + (qs.toString() ? '?' + qs.toString() : '');
+    try {
+      var r = await fetch(url);
+      if (!r.ok) { list.innerHTML = '<p class="note">Clips could not load right now — please try again in a bit.</p>'; return; }
+      var data = await r.json();
+      if (!Array.isArray(data) || !data.length) {
+        list.innerHTML = '<p class="note">No clips yet — be the first to post one.</p>';
+        return;
+      }
+      list.innerHTML = data.map(function (c) {
+        return '<div class="clip"><h3>' + esc(c.title) + '</h3>' +
+          '<div><span class="meta">' + esc(c.gamer) + ' &middot; ' + esc(c.game) + '</span><span class="when">' + esc(when(c.createdAt)) + '</span></div>' +
+          '<div class="by">Posted by ' + esc(c.submittedBy || 'Anonymous') + '</div>' +
+          '<div class="link"><a href="' + esc(c.clipUrl) + '" target="_blank" rel="noopener">Watch the clip &rarr;</a></div>' +
+          '<div class="push"><a href="https://contentrewards.com/c/campaigns/78632a7e-a207-495a-aeae-aecaad4fa3c3" target="_blank" rel="noopener">Push this clip to Whop — get paid &rarr;</a></div></div>';
+      }).join('');
+    } catch (err) {
+      list.innerHTML = '<p class="note">Clips could not load right now — please try again in a bit.</p>';
+    }
+  }
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var body = {
+      title: document.getElementById('clip-title').value.trim(),
+      gamer: document.getElementById('clip-gamer').value.trim(),
+      game: document.getElementById('clip-game').value.trim(),
+      clipUrl: document.getElementById('clip-url').value.trim(),
+      submittedBy: document.getElementById('clip-by').value.trim()
+    };
+    if (!body.title || !body.gamer || !body.game || !body.clipUrl) {
+      statusEl.textContent = 'A clip needs a title, a gamer, a game, and a clip link.';
+      return;
+    }
+    statusEl.textContent = 'Posting\u2026';
+    try {
+      var r = await fetch('/api/clips', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      var data = await r.json().catch(function () { return {}; });
+      if (!r.ok) { statusEl.textContent = data.error || 'That clip did not post — please try again.'; return; }
+      document.getElementById('clip-title').value = '';
+      document.getElementById('clip-gamer').value = '';
+      document.getElementById('clip-game').value = '';
+      document.getElementById('clip-url').value = '';
+      document.getElementById('clip-by').value = '';
+      statusEl.textContent = 'Posted — it is on the feed now.';
+      loadClips();
+    } catch (err) {
+      statusEl.textContent = 'That clip did not post — please try again.';
+    }
+  });
+
+  document.getElementById('filter-btn').addEventListener('click', loadClips);
+  document.getElementById('clear-btn').addEventListener('click', function () {
+    document.getElementById('filter-gamer').value = '';
+    document.getElementById('filter-game').value = '';
+    loadClips();
+  });
+
+  async function loadTop3() {
+    var box = document.getElementById('top3-list');
+    try {
+      var r = await fetch('/api/top-streamers');
+      if (!r.ok) { box.innerHTML = '<p class="note">Top streamers could not load right now — please try again in a bit.</p>'; return; }
+      var data = await r.json();
+      var notReady = (data.sources || []).filter(function (x) { return x.status === 'not-configured'; });
+      if (!Array.isArray(data.top) || !data.top.length) {
+        var why = notReady.length
+          ? 'The program needs free API keys first — Twitch, YouTube and Kick — then it will find the top 3 on its own. (Ask twin for the setup steps.)'
+          : 'Nobody is live in the popular games right now — check back in a bit.';
+        box.innerHTML = '<p class="note">' + esc(why) + '</p>';
+        return;
+      }
+      box.innerHTML = data.top.map(function (t) {
+        var clips = (t.clips || []).map(function (c) {
+          return '<a href="' + esc(c.url) + '" target="_blank" rel="noopener">' + esc(c.title || 'Watch the clip') + (c.views ? ' (' + Number(c.views).toLocaleString() + ' views)' : '') + ' &rarr;</a>';
+        }).join('');
+        if (!clips) clips = '<span class="note">No clips API on this platform — watch them live instead.</span>';
+        return '<div class="top3"><div><span class="rank">#' + esc(String(t.rank)) + '</span> <span class="name">' + esc(t.name) + '</span> <span class="platform">' + esc(t.platform) + '</span></div>' +
+          '<div>' + esc(t.game || 'Live now') + ' &middot; <span class="viewers">' + Number(t.viewers || 0).toLocaleString() + ' watching</span></div>' +
+          '<div><a href="' + esc(t.streamUrl) + '" target="_blank" rel="noopener">Watch live &rarr;</a></div>' +
+          '<div class="best"><strong>Best clips:</strong>' + clips + '</div>' +
+          '<div class="best"><a href="https://contentrewards.com/c/campaigns/78632a7e-a207-495a-aeae-aecaad4fa3c3" target="_blank" rel="noopener">Push these clips to Whop — get paid &rarr;</a></div></div>';
+      }).join('');
+    } catch (err) {
+      box.innerHTML = '<p class="note">Top streamers could not load right now — please try again in a bit.</p>';
+    }
+  }
+
+  async function loadChannels() {
+    var box = document.getElementById('channel-list');
+    try {
+      var r = await fetch('/api/publish/channels');
+      if (!r.ok) { box.innerHTML = '<p class="note">Channels could not load right now.</p>'; return; }
+      var data = await r.json();
+      var label = { 'ready': 'Ready', 'needs-setup': 'Needs setup', 'worker': 'Posting worker', 'not-supported': 'Not supported' };
+      box.innerHTML = data.map(function (c) {
+        return '<div class="channel"><span class="status ' + esc(c.status) + '">' + esc(label[c.status] || c.status) + '</span><span class="cname">' + esc(c.name) + '</span><p>' + esc(c.note || '') + '</p></div>';
+      }).join('');
+    } catch (err) {
+      box.innerHTML = '<p class="note">Channels could not load right now.</p>';
+    }
+  }
+
+  async function loadProfiles() {
+    var box = document.getElementById('profile-list');
+    try {
+      var r = await fetch('/api/profiles');
+      if (!r.ok) { box.innerHTML = '<p class="note">Profiles could not load right now.</p>'; return; }
+      var data = await r.json();
+      if (!Array.isArray(data) || !data.length) {
+        box.innerHTML = '<p class="note">No clipper pages yet — be the first to make one.</p>';
+        return;
+      }
+      box.innerHTML = data.map(function (p) {
+        var img = p.avatarUrl ? '<img src="' + esc(p.avatarUrl) + '" alt="" onerror="this.style.display='none'">' : '';
+        return '<div class="profile">' + img + '<div><div class="pname"><a href="/u/' + encodeURIComponent(p.name) + '">' + esc(p.name) + '</a></div>' +
+          (p.bio ? '<p>' + esc(p.bio) + '</p>' : '') +
+          (p.themeSongTitle ? '<p>Theme: ' + esc(p.themeSongTitle) + '</p>' : '') + '</div></div>';
+      }).join('');
+    } catch (err) {
+      box.innerHTML = '<p class="note">Profiles could not load right now.</p>';
+    }
+  }
+
+  var profileForm = document.getElementById('profile-form');
+  var profileStatus = document.getElementById('profile-status');
+  profileForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var body = {
+      name: document.getElementById('profile-name').value.trim(),
+      pin: document.getElementById('profile-pin').value,
+      avatarUrl: document.getElementById('profile-avatar').value.trim(),
+      themeSongUrl: document.getElementById('profile-theme').value.trim(),
+      themeSongTitle: document.getElementById('profile-theme-title').value.trim(),
+      bio: document.getElementById('profile-bio').value.trim()
+    };
+    if (!body.name || !body.pin) { profileStatus.textContent = 'A profile needs a name and a PIN.'; return; }
+    profileStatus.textContent = 'Creating your page\u2026';
+    try {
+      var r = await fetch('/api/profiles', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      var data = await r.json().catch(function () { return {}; });
+      if (!r.ok) { profileStatus.textContent = data.error || 'That page did not get made — please try again.'; return; }
+      profileStatus.textContent = 'Your page is live — find it in the list above.';
+      profileForm.reset();
+      loadProfiles();
+    } catch (err) {
+      profileStatus.textContent = 'That page did not get made — please try again.';
+    }
+  });
+
+  var editForm = document.getElementById('profile-edit-form');
+  var editStatus = document.getElementById('edit-status');
+  editForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var name = document.getElementById('edit-name').value.trim();
+    var body = {
+      pin: document.getElementById('edit-pin').value,
+      avatarUrl: document.getElementById('edit-avatar').value.trim(),
+      themeSongUrl: document.getElementById('edit-theme').value.trim(),
+      themeSongTitle: document.getElementById('edit-theme-title').value.trim(),
+      bio: document.getElementById('edit-bio').value.trim()
+    };
+    if (!name || !body.pin) { editStatus.textContent = 'Your profile name and PIN are needed to save changes.'; return; }
+    editStatus.textContent = 'Saving\u2026';
+    try {
+      var r = await fetch('/api/profiles/' + encodeURIComponent(name), {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      var data = await r.json().catch(function () { return {}; });
+      if (!r.ok) { editStatus.textContent = data.error || 'Those changes did not save — please try again.'; return; }
+      editStatus.textContent = 'Saved — your page is updated.';
+      loadProfiles();
+    } catch (err) {
+      editStatus.textContent = 'Those changes did not save — please try again.';
+    }
+  });
+
+  loadTop3();
+  loadChannels();
+  loadProfiles();
+  loadClips();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dolo45 Clips — Clipper Profile</title>
+<meta name="description" content="A clipper's page on Dolo45 Clips — their profile picture, their theme song, and their clips.">
+<style>
+  :root { --gold: #d4af37; --gold-dim: #9a7b24; --bg: #0c0c0e; --card: #16161a; --line: #2a2a30; --text: #f2ede3; --muted: #a9a49a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: Georgia, 'Times New Roman', serif; line-height: 1.6; }
+  a { color: var(--gold); }
+  header { text-align: center; padding: 40px 20px 20px; background: linear-gradient(180deg, #1a1405, var(--bg)); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 2rem; margin: 0; letter-spacing: 2px; color: var(--gold); }
+  main { max-width: 760px; margin: 0 auto; padding: 0 20px 80px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px 24px; margin-top: 24px; }
+  .note { color: var(--muted); font-size: .9rem; font-style: italic; }
+  .avatar { width: 140px; height: 140px; object-fit: cover; border-radius: 50%; border: 3px solid var(--gold); display: block; margin: 0 auto 12px; }
+  .bio { text-align: center; color: var(--muted); }
+  .theme { margin-top: 16px; }
+  .theme iframe { width: 100%; border: 0; border-radius: 10px; }
+  .clip { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-bottom: 12px; }
+  .clip h3 { margin: 0 0 4px; font-size: 1.15rem; }
+  .clip .meta { color: var(--gold); font-weight: bold; }
+  .clip .when { color: var(--muted); font-size: .85rem; margin-left: 8px; }
+  .clip .link { margin-top: 8px; word-break: break-all; }
+  footer { text-align: center; color: var(--muted); font-size: .9rem; padding: 30px 20px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="profile-name">DOLO45 CLIPS</h1>
+  <p><a href="/">← Back to the clips feed</a></p>
+</header>
+<main>
+  <div id="profile-box"><p class="note">Loading this clipper's page…</p></div>
+  <div id="clips-box"></div>
+</main>
+<footer>
+  <p>Dolo45 Clips — Wesley Robinson (Dolo45)</p>
+</footer>
+<script>
+(function () {
+  var name = decodeURIComponent(window.location.pathname.replace(/^\/u\//, '').replace(/\/$/, ''));
+  var box = document.getElementById('profile-box');
+  var clipsBox = document.getElementById('clips-box');
+
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function when(d) {
+    var dt = d ? new Date(d) : null;
+    return dt && !isNaN(dt) ? dt.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+  }
+  function youtubeId(url) {
+    try {
+      var u = new URL(url);
+      if (u.hostname === 'youtu.be') return u.pathname.slice(1);
+      if (u.searchParams.get('v')) return u.searchParams.get('v');
+      var m = u.pathname.match(/^\/(embed|shorts)\/([^/?#]+)/);
+      return m ? m[2] : '';
+    } catch (e) { return ''; }
+  }
+  function themePlayer(p) {
+    if (!p.themeSongUrl) return '<p class="note">No theme song picked yet.</p>';
+    var label = p.themeSongTitle ? esc(p.themeSongTitle) : 'Theme song';
+    var id = youtubeId(p.themeSongUrl);
+    if (id) {
+      return '<div class="theme"><strong>' + label + '</strong><br>' +
+        '<iframe height="200" src="https://www.youtube.com/embed/' + esc(id) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>';
+    }
+    try {
+      var host = new URL(p.themeSongUrl).hostname.toLowerCase();
+      if (host === 'soundcloud.com' || host.endsWith('.soundcloud.com')) {
+        return '<div class="theme"><strong>' + label + '</strong><br>' +
+          '<iframe height="166" scrolling="no" src="https://w.soundcloud.com/player/?url=' + encodeURIComponent(p.themeSongUrl) + '"></iframe></div>';
+      }
+    } catch (e) { /* fall through to link */ }
+    return '<div class="theme"><strong>' + label + '</strong><br><a href="' + esc(p.themeSongUrl) + '" target="_blank" rel="noopener">Listen to the theme song &rarr;</a></div>';
+  }
+
+  fetch('/api/profiles/' + encodeURIComponent(name))
+    .then(function (r) { if (!r.ok) throw new Error('not found'); return r.json(); })
+    .then(function (data) {
+      var p = data.profile;
+      document.title = 'Dolo45 Clips — ' + p.name;
+      document.getElementById('profile-name').textContent = p.name.toUpperCase();
+      var avatar = p.avatarUrl
+        ? '<img class="avatar" src="' + esc(p.avatarUrl) + '" alt="' + esc(p.name) + ' profile picture" onerror="this.style.display=\'none\'">'
+        : '';
+      box.innerHTML = '<div class="card" style="text-align:center;">' + avatar +
+        '<h2 style="margin:0;">' + esc(p.name) + '</h2>' +
+        (p.bio ? '<p class="bio">' + esc(p.bio) + '</p>' : '') +
+        themePlayer(p) + '</div>';
+      var clips = Array.isArray(data.clips) ? data.clips : [];
+      if (!clips.length) {
+        clipsBox.innerHTML = '<div class="card"><p class="note">No clips posted under this name yet — post clips with "' + esc(p.name) + '" as your name and they will show up here.</p></div>';
+        return;
+      }
+      clipsBox.innerHTML = '<h2 style="color:var(--gold); border-bottom:1px solid var(--gold-dim); padding-bottom:8px;">Their Clips</h2>' +
+        clips.map(function (c) {
+          return '<div class="clip"><h3>' + esc(c.title) + '</h3>' +
+            '<div><span class="meta">' + esc(c.gamer) + ' &middot; ' + esc(c.game) + '</span><span class="when">' + esc(when(c.createdAt)) + '</span></div>' +
+            '<div class="link"><a href="' + esc(c.clipUrl) + '" target="_blank" rel="noopener">Watch the clip &rarr;</a></div></div>';
+        }).join('');
+    })
+    .catch(function () {
+      box.innerHTML = '<div class="card"><p class="note">That profile does not exist yet. <a href="/#profiles">Make it yours</a> — pick a name, a picture and a theme song.</p></div>';
+    });
+})();
+</script>
+</body>
+</html>
