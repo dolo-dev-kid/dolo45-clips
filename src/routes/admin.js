@@ -8,6 +8,7 @@ const express = require('express');
 const { Clip } = require('../models');
 const { isConnected } = require('../db');
 const { signAdminToken, requireAdmin, checkPin } = require('../auth');
+const { askTwin } = require('../twinAgent');
 
 const router = express.Router();
 
@@ -62,6 +63,31 @@ router.delete('/clips/:id', requireAdmin, async (req, res) => {
   } catch (err) {
     console.error('[dolo45-clips] DELETE /api/admin/clips failed', err.message);
     return res.status(500).json({ error: 'Could not delete that clip right now.' });
+  }
+});
+
+// POST /api/admin/twin-assist — "Ask Twin" for one clip. Admin-only;
+// the Twin service token stays on the server. Body: { streamer,
+// title, platform, game, clipUrl, campaignRules }. Twin's setup /
+// unreachable states come back as honest JSON, never a crash.
+router.post('/twin-assist', requireAdmin, async (req, res) => {
+  const b = req.body || {};
+  const clip = {
+    streamer: String(b.streamer || '').slice(0, 120),
+    title: String(b.title || '').slice(0, 300),
+    platform: String(b.platform || '').slice(0, 60),
+    game: String(b.game || '').slice(0, 120),
+    clipUrl: String(b.clipUrl || '').slice(0, 1000),
+    campaignRules: String(b.campaignRules || '').slice(0, 6000),
+  };
+  if (!clip.title && !clip.streamer) {
+    return res.status(400).json({ error: 'Pick a clip first, then ask Twin.' });
+  }
+  try {
+    return res.json(await askTwin(clip));
+  } catch (err) {
+    console.error('[dolo45-clips] POST /api/admin/twin-assist failed', err.message);
+    return res.status(502).json({ error: 'Ask Twin hit a snag — try again in a moment.' });
   }
 });
 

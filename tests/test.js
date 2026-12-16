@@ -507,3 +507,39 @@ test('profiles: validation, create, duplicate, clips on the page, edit PIN gatin
   const profileHtml = await profilePage.text();
   assert.match(profileHtml, /Loading this clipper/);
 });
+
+test('ask twin: admin gating, validation, honest setup state with no token configured', async () => {
+  // No admin token -> 401.
+  const noAuth = await fetch(`${base}/api/admin/twin-assist`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Clutch play', streamer: 'Clix' }),
+  });
+  assert.equal(noAuth.status, 401);
+
+  // Admin but no clip -> 400.
+  const empty = await fetch(`${base}/api/admin/twin-assist`, {
+    method: 'POST', headers: authHeaders(), body: JSON.stringify({}),
+  });
+  assert.equal(empty.status, 400);
+
+  // Admin + clip, but TWIN_AGENT_TOKEN unset in tests -> honest setup
+  // state, never a crash and never fake captions.
+  const res = await fetch(`${base}/api/admin/twin-assist`, {
+    method: 'POST', headers: authHeaders(),
+    body: JSON.stringify({
+      title: 'Clix loses it at Buffalo Wild Wings', streamer: 'Clix',
+      game: 'Fortnite', platform: 'TikTok',
+      campaignRules: 'Caption must include #Clix #BWW #bwwpartner. Submit within 30 minutes.',
+    }),
+  });
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.equal(data.setup, true);
+  assert.match(data.error, /TWIN_AGENT_TOKEN/);
+
+  // Admin page carries the Ask Twin panel.
+  const adminHtml = await (await fetch(`${base}/admin`)).text();
+  assert.match(adminHtml, /Ask Twin/);
+  assert.match(adminHtml, /twin-rules/);
+});

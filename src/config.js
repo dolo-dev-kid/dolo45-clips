@@ -39,6 +39,11 @@ const config = {
   tiktokAccessToken: process.env.TIKTOK_ACCESS_TOKEN || '',
   instagramAccessToken: process.env.INSTAGRAM_ACCESS_TOKEN || '',
   facebookPageToken: process.env.FACEBOOK_PAGE_TOKEN || '',
+  // Twin Agent ("Ask Twin") — Wesley's own agent service. The token
+  // must match SERVICE_TOKEN on twin-agent; it is only ever sent
+  // server-to-server, never to the browser.
+  twinAgentUrl: (process.env.TWIN_AGENT_URL || 'https://twin-agent-v8yg.onrender.com').replace(/\/$/, ''),
+  twinAgentToken: process.env.TWIN_AGENT_TOKEN || '',
 };
 
 if (!config.mongoUri) console.warn('[dolo45-clips] WARNING: MONGODB_URI is not set');

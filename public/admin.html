@@ -61,6 +61,23 @@
       <p class="note">If a clip doesn&rsquo;t belong here, you can remove it. That only takes it off this page.</p>
       <div id="clip-admin-list"><p class="note">Loading&hellip;</p></div>
     </section>
+
+    <section id="twin-section" class="hidden">
+      <h2>Ask Twin</h2>
+      <p class="note" id="twin-clip-label"></p>
+      <form id="twin-form">
+        <label for="twin-platform">Posting to</label>
+        <input id="twin-platform" type="text" placeholder="TikTok, YouTube Shorts, Facebook&hellip;">
+        <label for="twin-rules">Campaign rules (paste the brief &mdash; Twin checks the clip against these)</label>
+        <textarea id="twin-rules" rows="6" style="padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#0f0f12;color:var(--text);font-size:1rem;font-family:inherit;" placeholder="e.g. Only the Dec 9 Buffalo Wild Wings stream, restaurant portion. BWW logo watermark the whole video. Caption must include #Clix #BWW #bwwpartner. Submit the post link within 30 minutes."></textarea>
+        <div class="row">
+          <button class="btn" type="submit" id="twin-ask-btn">Ask Twin</button>
+          <button class="btn ghost" type="button" id="twin-close-btn">Close</button>
+        </div>
+        <div id="twin-status" class="note" role="status"></div>
+      </form>
+      <div id="twin-result"></div>
+    </section>
   </div>
 </main>
 <footer>
@@ -117,6 +134,9 @@
     showPanel(false);
   });
 
+  var clipsById = {};
+  var twinClip = null;
+
   async function loadClips() {
     var list = document.getElementById('clip-admin-list');
     try {
@@ -127,12 +147,15 @@
         list.innerHTML = '<p class="note">No clips yet.</p>';
         return;
       }
+      clipsById = {};
+      data.forEach(function (c) { clipsById[c.id] = c; });
       list.innerHTML = data.map(function (c) {
         return '<div class="item"><h3>' + esc(c.title) + '</h3>' +
           '<div><span class="meta">' + esc(c.gamer) + ' &middot; ' + esc(c.game) + '</span><span class="when">' + esc(when(c.createdAt)) + '</span></div>' +
           '<div class="by">Posted by ' + esc(c.submittedBy || 'Anonymous') + '</div>' +
           '<div class="link"><a href="' + esc(c.clipUrl) + '" target="_blank" rel="noopener">' + esc(c.clipUrl) + '</a></div>' +
-          '<div class="actions"><button class="btn danger" data-del-clip="' + esc(c.id) + '" type="button">Delete</button></div></div>';
+          '<div class="actions row"><button class="btn" data-ask-twin="' + esc(c.id) + '" type="button">Ask Twin</button>' +
+          '<button class="btn danger" data-del-clip="' + esc(c.id) + '" type="button">Delete</button></div></div>';
       }).join('');
     } catch (err) {
       list.innerHTML = '<p class="note">Clips could not load right now.</p>';
@@ -151,6 +174,94 @@
       loadClips();
     } catch (err) {
       alert('That did not delete — please try again.');
+    }
+  });
+
+  // --- Ask Twin -------------------------------------------------
+  var twinSection = document.getElementById('twin-section');
+  var twinStatus = document.getElementById('twin-status');
+  var twinResult = document.getElementById('twin-result');
+  document.getElementById('twin-rules').value = sessionStorage.getItem('dolo45-clips-campaign-rules') || '';
+
+  function copyBtn(text, label) {
+    return '<button class="btn ghost" type="button" data-copy="' + esc(text) + '">' + (label || 'Copy') + '</button>';
+  }
+
+  document.addEventListener('click', function (e) {
+    var ask = e.target.closest('[data-ask-twin]');
+    if (ask) {
+      twinClip = clipsById[ask.dataset.askTwin] || null;
+      if (!twinClip) return;
+      document.getElementById('twin-clip-label').textContent =
+        twinClip.title + ' — ' + twinClip.gamer + ' · ' + twinClip.game;
+      twinStatus.textContent = '';
+      twinResult.innerHTML = '';
+      twinSection.classList.remove('hidden');
+      twinSection.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    var copy = e.target.closest('[data-copy]');
+    if (copy) {
+      var done = function () { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy'; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(copy.dataset.copy).then(done).catch(function () { copy.textContent = 'Copy failed'; });
+      } else { copy.textContent = 'Copy failed'; }
+    }
+  });
+
+  document.getElementById('twin-close-btn').addEventListener('click', function () {
+    twinSection.classList.add('hidden');
+  });
+
+  document.getElementById('twin-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!twinClip) return;
+    var rules = document.getElementById('twin-rules').value;
+    sessionStorage.setItem('dolo45-clips-campaign-rules', rules);
+    var btn = document.getElementById('twin-ask-btn');
+    btn.disabled = true;
+    twinStatus.textContent = 'Asking Twin… (he may need a few seconds to wake up)';
+    twinResult.innerHTML = '';
+    try {
+      var r = await fetch('/api/admin/twin-assist', {
+        method: 'POST', headers: headers(),
+        body: JSON.stringify({
+          streamer: twinClip.gamer, title: twinClip.title, game: twinClip.game,
+          clipUrl: twinClip.clipUrl,
+          platform: document.getElementById('twin-platform').value,
+          campaignRules: rules
+        })
+      });
+      if (r.status === 401) { token = ''; sessionStorage.removeItem(KEY); showPanel(false); return; }
+      var data = await r.json().catch(function () { return {}; });
+      if (data.error && !(data.captions && data.captions.length)) {
+        twinStatus.textContent = data.error;
+        return;
+      }
+      twinStatus.textContent = '';
+      var html = '';
+      (data.captions || []).forEach(function (c, i) {
+        html += '<div class="item"><h3>Caption ' + (i + 1) + '</h3><p>' + esc(c) + '</p>' + copyBtn(c) + '</div>';
+      });
+      if (data.hashtags && data.hashtags.length) {
+        var tags = data.hashtags.join(' ');
+        html += '<div class="item"><h3>Hashtags</h3><p>' + esc(tags) + '</p>' + copyBtn(tags) + '</div>';
+      }
+      if (data.bestPostingTime) {
+        html += '<div class="item"><h3>Best time to post</h3><p>' + esc(data.bestPostingTime) + '</p></div>';
+      }
+      if (data.complianceChecklist && data.complianceChecklist.length) {
+        html += '<div class="item"><h3>Campaign checklist</h3>' + data.complianceChecklist.map(function (i) {
+          var mark = i.status === 'ok' ? '✓' : i.status === 'fail' ? '✗' : '?';
+          return '<p>' + mark + ' <strong>' + esc(i.item) + '</strong>' +
+            (i.note ? ' — ' + esc(i.note) : '') + '</p>';
+        }).join('') + '</div>';
+      }
+      twinResult.innerHTML = html || '<p class="note">Twin answered with nothing usable — ask again.</p>';
+    } catch (err) {
+      twinStatus.textContent = 'Could not reach the clips server — try again.';
+    } finally {
+      btn.disabled = false;
     }
   });
 
