@@ -1,3 +1,5 @@
+<img src="dolo45-clips-logo.webp" alt="Dolo 45 Clips logo" width="400">
+
 # Dolo45 Clips
 
 A clips feed for Wesley Robinson (Dolo45): post and find the best gaming clips, see who to clip, and learn how clipping pays.
