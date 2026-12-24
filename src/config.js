@@ -52,11 +52,13 @@ const config = {
     christy: (process.env.CHRISTY_AGENT_URL || 'https://christy-73pc.onrender.com').replace(/\/$/, ''),
     amber: (process.env.AMBER_AGENT_URL || 'https://amber-s45i.onrender.com').replace(/\/$/, ''),
     gunzz: (process.env.GUNZZ_AGENT_URL || 'https://gunzz.onrender.com').replace(/\/$/, ''),
+    destiny: (process.env.DESTINY_AGENT_URL || 'https://destiny-9qy7.onrender.com').replace(/\/$/, ''),
   },
   agentWebhooks: {
     christy: process.env.CHRISTY_AGENT_WEBHOOK_URL || '',
     amber: process.env.AMBER_AGENT_WEBHOOK_URL || '',
     gunzz: process.env.GUNZZ_AGENT_WEBHOOK_URL || '',
+    destiny: process.env.DESTINY_AGENT_WEBHOOK_URL || '',
   },
   agentWebhookToken: process.env.AGENT_WEBHOOK_TOKEN || '',
   // Agent finder cadence. 0 disables the in-process scheduler; the
@@ -73,6 +75,13 @@ const config = {
   whopApiKey: process.env.WHOP_API_KEY || '',
   whopUserOAuthToken: process.env.WHOP_USER_OAUTH_TOKEN || '',
   whopMinScore: envInt('WHOP_MIN_SCORE', 70),
+  // Actual AI: one shared Groq key powers all four agent personas
+  // in this app (same key Wesley pastes into the five agent
+  // services). Without it, src/ai.js answers with labeled persona
+  // templates — never passed off as a live model.
+  groqApiKey: process.env.GROQ_API_KEY || '',
+  groqModel: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+  ffmpegPath: process.env.FFMPEG_PATH || 'ffmpeg',
   whopApiBase: (process.env.WHOP_API_BASE_URL || 'https://api.whop.com/api/v1').replace(/\/$/, ''),
 };
 

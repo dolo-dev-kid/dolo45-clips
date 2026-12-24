@@ -555,7 +555,7 @@ test('ask twin: admin gating, validation, honest setup state with no token confi
 
 test('agent desk: Christy/Amber/Gunzz lanes, five categories, sample MP4s, honest Whop blocker', async () => {
   const body = await (await fetch(`${base}/api/agents`)).json();
-  assert.deepEqual(body.agents.map((a) => a.id), ['christy', 'amber', 'gunzz']);
+  assert.deepEqual(body.agents.map((a) => a.id), ['christy', 'amber', 'gunzz', 'destiny']);
   assert.equal(body.categories.length, 5);
   assert.deepEqual(body.categories.map((c) => c.id), ['gta', 'fortnite', 'call-of-duty', 'just-chatting-irl', 'minecraft']);
   assert.equal(body.sampleClips.length, 3);

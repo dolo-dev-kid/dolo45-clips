@@ -18,6 +18,8 @@ const { getTopStreamers } = require('../topStreamers');
 const { publicAgents, publicCategories, bestScoredByCategory } = require('../agents');
 const { runAgentDesk } = require('../agentDesk');
 const { whopStatus, listWhopCampaigns } = require('../whop');
+const { aiStatus, agentChat } = require('../ai');
+const { agentById } = require('../agents');
 
 const router = express.Router();
 
@@ -25,6 +27,7 @@ const SAMPLE_CLIPS = [
   { agent: 'christy', title: 'Christy — Just Chatting / IRL lane', videoUrl: '/videos/christy.mp4', posterUrl: '/images/christy.jpg' },
   { agent: 'amber', title: 'Amber — Fortnite / Minecraft lane', videoUrl: '/videos/amber.mp4', posterUrl: '/images/amber.jpg' },
   { agent: 'gunzz', title: 'Gunzz — GTA / Call of Duty lane', videoUrl: '/videos/gunzz.mp4', posterUrl: '/images/gunzz.jpg' },
+  { agent: 'destiny', title: 'Destiny — boss desk / Whop final call', videoUrl: '/videos/destiny.mp4', posterUrl: '/images/destiny.jpg' },
 ];
 
 function needDb(res) {
@@ -60,6 +63,7 @@ router.get('/agents', (req, res) => {
     categories: publicCategories(),
     sampleClips: SAMPLE_CLIPS,
     whop: whopStatus(config),
+    ai: aiStatus(config),
     honesty: 'Agents find real live streams/clips through official APIs and queue credited link posts plus original MP4 promos. No invented footage, no re-upload without permission.',
   });
 });
@@ -97,6 +101,63 @@ router.get('/agent-clips', async (req, res) => {
   } catch (err) {
     console.error('[dolo45-clips] GET /api/agent-clips failed', err.message);
     return res.status(500).json({ error: 'Could not pull agent clips right now.' });
+  }
+});
+
+
+// Top 5 streamers in each of the top 5 games (Wesley's board).
+router.get('/top5', async (req, res) => {
+  try {
+    const data = await getTopStreamers(config);
+    return res.json({
+      updatedAt: data.updatedAt,
+      games: data.categories.map((c) => ({
+        id: c.id, name: c.name, agent: c.agent, agentName: c.agentName,
+        top5: (c.streamers || []).slice(0, 5),
+      })),
+      bestScored: bestScoredByCategory(data.categories).map((b) => ({
+        category: b.category.id, agent: b.category.agent, streamer: b.streamer.name,
+        platform: b.streamer.platform, viewers: b.streamer.viewers,
+        clipTitle: b.clip.title, clipUrl: b.clip.url, score: b.score,
+      })),
+      sources: data.sources, honesty: data.honesty, ai: aiStatus(config),
+    });
+  } catch (err) {
+    console.error('[dolo45-clips] GET /api/top5 failed', err.message);
+    return res.status(500).json({ error: 'Could not pull the Top 5 right now.' });
+  }
+});
+
+// Talk to an actual agent. Groq-powered when GROQ_API_KEY is set;
+// labeled persona fallback until then.
+const chatHits = new Map();
+router.post('/agents/:id/chat', async (req, res) => {
+  const agent = agentById(String(req.params.id || '').toLowerCase());
+  if (!agent) return res.status(404).json({ error: 'That agent is not on this desk. Agents: christy, amber, gunzz, destiny.' });
+  const message = String((req.body && req.body.message) || '').trim();
+  if (!message) return res.status(400).json({ error: 'Say something to ' + agent.name + ' first.' });
+  const key = req.ip || 'anon';
+  const now = Date.now();
+  const hits = (chatHits.get(key) || []).filter((t) => now - t < 60000);
+  if (hits.length >= 20) return res.status(429).json({ error: 'Slow down a little — try again in a minute.' });
+  hits.push(now); chatHits.set(key, hits);
+  try {
+    return res.json(await agentChat(config, agent.id, message));
+  } catch (err) {
+    console.error('[dolo45-clips] agent chat failed', err.message);
+    return res.status(502).json({ error: agent.name + ' could not answer right now — check the Groq key in Render.' });
+  }
+});
+
+// Whop submission queue — best-scored only, honest status.
+router.get('/whop/queue', async (req, res) => {
+  const base = { whop: whopStatus(config), queue: [] };
+  if (!isConnected()) return res.json({ ...base, note: 'Database not connected — Whop queue unavailable until Mongo is attached.' });
+  try {
+    const rows = await AgentJob.find({ type: 'whop-submit' }).sort({ score: -1, createdAt: -1 }).limit(50).lean();
+    return res.json({ ...base, queue: rows.map(publicJob) });
+  } catch (err) {
+    return res.status(500).json({ error: 'Could not load the Whop queue right now.' });
   }
 });
 

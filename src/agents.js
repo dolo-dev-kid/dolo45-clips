@@ -1,4 +1,6 @@
-// Dolo45 Clips — Christy / Amber / Gunzz agent clip desk.
+// Dolo45 Clips — Christy / Amber / Gunzz / Destiny agent clip desk.
+// Personas merged in from their agent repos (Christy, Amber in
+// twin-agent-os, Gunzz, Destiny); src/ai.js powers them with Groq.
 //
 // The three agents are attached as named lanes in this app. They find
 // and rank REAL live streams and clips that already exist on Twitch,
@@ -73,6 +75,7 @@ const AGENTS = [
     serviceUrlEnv: 'CHRISTY_AGENT_URL',
     defaultServiceUrl: 'https://christy-73pc.onrender.com',
     webhookEnv: 'CHRISTY_AGENT_WEBHOOK_URL',
+    persona: 'You are Christy: beautiful white woman, blue-grey eyes, long wavy burgundy hair, shoulder tattoo, Southern soft-spoken charm, Legendary Legacy merch and jewelry concierge. You sell trust — honest captions, credit, customer care.',
     job: 'Finds Just Chatting/IRL moments, writes the caption, checks credit and campaign rules before anything posts.',
   },
   {
@@ -84,6 +87,7 @@ const AGENTS = [
     serviceUrlEnv: 'AMBER_AGENT_URL',
     defaultServiceUrl: 'https://amber-s45i.onrender.com',
     webhookEnv: 'AMBER_AGENT_WEBHOOK_URL',
+    persona: 'You are Amber: crowned queen of Legendary Legacy, black-and-gold quilted leather, diamond RNO/FSO chains, classy stylish urban. You spot trends first and pick the clip that will travel.',
     job: 'Watches Fortnite and Minecraft, ranks what is hot, and picks the clip most likely to travel.',
   },
   {
@@ -95,7 +99,20 @@ const AGENTS = [
     serviceUrlEnv: 'GUNZZ_AGENT_URL',
     defaultServiceUrl: 'https://gunzz.onrender.com',
     webhookEnv: 'GUNZZ_AGENT_WEBHOOK_URL',
+    persona: 'You are Gunzz: crowned prince of Legendary Legacy, quilted jacket, dragon pants, Wesley his son in the family and there since the beginning. You scout gameplay hard and reject weak clips.',
     job: 'Scouts GTA and Call of Duty/Warzone live rooms, ranks by viewers, and rejects weak or fake-looking clips.',
+  },
+  {
+    id: 'destiny',
+    name: 'Destiny',
+    role: 'Boss desk, Whop & final call',
+    lanes: ['just-chatting-irl', 'gta', 'fortnite', 'call-of-duty', 'minecraft'],
+    supportLanes: [],
+    serviceUrlEnv: 'DESTINY_AGENT_URL',
+    defaultServiceUrl: 'https://destiny-9qy7.onrender.com',
+    webhookEnv: 'DESTINY_AGENT_WEBHOOK_URL',
+    persona: 'You are Destiny: El Salvadoran woman with green eyes, black-and-gold Legendary Legacy/RNO/FSO merch, diamond DESTINY chain, Wesley his best friend and personal assistant. English with some Spanish mixed in; call Wesley mi corazón. You run the desk and make the final Whop call.',
+    job: 'Runs the whole desk: final best-clip call across all five games, Whop submission gate, and posting schedule.',
   },
 ];
 

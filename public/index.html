@@ -91,13 +91,13 @@
 
   <section id="top-streamers">
     <h2>Top 3 Streamers Right Now</h2>
-    <p class="note">Christy, Amber and Gunzz watch YouTube, Twitch and Kick live, rank the Top 25 in five categories below, and pull each ranked streamer's best existing clips. Real API data only — no keys, no fake streamers.</p>
+    <p class="note">Christy, Amber, Gunzz and Destiny watch YouTube, Twitch and Kick live, rank the Top 25 in five categories below, and pull each ranked streamer's best existing clips. Real API data only — no keys, no fake streamers.</p>
     <div id="top3-list"><p class="note">Checking who is live&hellip;</p></div>
   </section>
 
 
   <section id="agent-desk">
-    <h2>👑 Agent Clip Desk — Christy · Amber · Gunzz</h2>
+    <h2>👑 Agent Clip Desk — Christy · Amber · Gunzz · Destiny</h2>
     <p class="note">The agents find the best real live clips, score them, queue credited link posts and original MP4 promos, and submit only the best-scored clip per category to joined Whop / Content Rewards campaigns. Found footage is never re-uploaded without permission.</p>
     <div class="agents">
       <div class="agent-card">
@@ -115,8 +115,37 @@
         <h3>Gunzz</h3>
         <p>GTA / Call of Duty lane — gameplay scout and quality check. Supports Fortnite.</p>
       </div>
+      <div class="agent-card">
+        <video controls playsinline preload="metadata" poster="/images/destiny.jpg" src="/videos/destiny.mp4"></video>
+        <h3>Destiny</h3>
+        <p>Boss desk — final best-clip call across all five games and the Whop submission gate.</p>
+      </div>
     </div>
     <p class="note" id="whop-status">Checking Whop / Content Rewards status…</p>
+  </section>
+
+  <section id="agent-chat">
+    <h2>Talk To The Agents</h2>
+    <p class="note" id="ai-status">Checking agent AI…</p>
+    <form id="chat-form" class="card">
+      <label for="chat-agent">Agent</label>
+      <select id="chat-agent">
+        <option value="destiny">Destiny</option>
+        <option value="christy">Christy</option>
+        <option value="amber">Amber</option>
+        <option value="gunzz">Gunzz</option>
+      </select>
+      <label for="chat-message">Message</label>
+      <input id="chat-message" type="text" maxlength="1000" placeholder="e.g. Who is top right now and what clip should we submit to Whop?" required>
+      <button type="submit">Ask</button>
+      <p class="note" id="chat-reply"></p>
+    </form>
+  </section>
+
+  <section id="top5">
+    <h2>Top 5 Streamers — Top 5 Games</h2>
+    <p class="note">GTA · Fortnite · Call of Duty/Warzone · Just Chatting/IRL · Minecraft. Best-scored clip per game posts to this app; only the best goes to Whop.</p>
+    <div id="top5-list"><p class="note">Checking who is live…</p></div>
   </section>
 
   <section id="top25">
@@ -497,6 +526,12 @@
       var r = await fetch('/api/agents');
       if (!r.ok) return;
       var data = await r.json();
+      var aiEl = document.getElementById('ai-status');
+      if (aiEl && data.ai) {
+        aiEl.textContent = data.ai.groqConfigured
+          ? 'Agent AI: Groq live (' + data.ai.model + ') — Christy, Amber, Gunzz and Destiny answer in character.'
+          : 'Agent AI blocker: ' + data.ai.blocker;
+      }
       var el = document.getElementById('whop-status');
       if (el && data.whop) {
         el.textContent = data.whop.canSubmitWhopBounty
@@ -536,7 +571,49 @@
     }
   }
 
+  var chatForm = document.getElementById('chat-form');
+  if (chatForm) chatForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var reply = document.getElementById('chat-reply');
+    reply.textContent = 'Asking…';
+    try {
+      var r = await fetch('/api/agents/' + document.getElementById('chat-agent').value + '/chat', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: document.getElementById('chat-message').value })
+      });
+      var data = await r.json().catch(function () { return {}; });
+      reply.textContent = r.ok ? (data.name + ' (' + data.engine + '): ' + data.reply) : (data.error || 'No answer right now.');
+    } catch (err) { reply.textContent = 'No answer right now.'; }
+  });
+
+  async function loadTop5() {
+    var box = document.getElementById('top5-list');
+    try {
+      var r = await fetch('/api/top5');
+      if (!r.ok) { box.innerHTML = '<p class="note">Top 5 could not load right now.</p>'; return; }
+      var data = await r.json();
+      var any = (data.games || []).some(function (g) { return g.top5.length > 0; });
+      if (!any) {
+        var missing = (data.sources || []).filter(function (x) { return x.status !== 'ok'; })
+          .map(function (x) { return x.platform + ': ' + x.detail; }).join(' ');
+        box.innerHTML = '<p class="note">No live Top 5 yet — Twitch, YouTube and Kick API keys go in Render first. ' + esc(missing) + '</p>';
+        return;
+      }
+      box.innerHTML = data.games.map(function (g) {
+        var rows = g.top5.map(function (t) {
+          var clip = t.bestClip && t.bestClip.url
+            ? ' · <a href="' + esc(t.bestClip.url) + '" target="_blank" rel="noopener">Best clip</a> <span class="score">score ' + esc(String(t.bestClip.score)) + '</span>' : '';
+          return '<li><strong>' + esc(t.name) + '</strong> <span class="platform">' + esc(t.platform) + '</span> — ' +
+            Number(t.viewers || 0).toLocaleString() + ' watching · <a href="' + esc(t.streamUrl) + '" target="_blank" rel="noopener">Watch live</a>' + clip + '</li>';
+        }).join('');
+        return '<div class="cat"><h3>' + esc(g.name) + ' — led by ' + esc(g.agentName) + '</h3>' +
+          (rows ? '<ol>' + rows + '</ol>' : '<p class="note">Nobody ranked live right now.</p>') + '</div>';
+      }).join('');
+    } catch (err) { box.innerHTML = '<p class="note">Top 5 could not load right now.</p>'; }
+  }
+
   loadTop3();
+  loadTop5();
   loadAgents();
   loadTop25();
   loadChannels();
