@@ -78,6 +78,24 @@
   footer { text-align: center; color: var(--muted); font-size: .9rem; padding: 30px 20px; border-top: 1px solid var(--line); }
   footer a.admin-link { color: var(--muted); text-decoration: none; font-size: .85rem; }
   footer a.admin-link:hover { color: var(--text); }
+
+  /* Streamer redesign */
+  body{font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;background:#0e0e10}
+  header{position:sticky;top:0;z-index:50;text-align:left;padding:12px 20px;background:#18181b;border-bottom:2px solid var(--gold);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  header h1{font-size:1.5rem} header p{margin:0;font-size:.9rem} .cta-row{margin:0 0 0 auto}
+  main{max-width:1180px}
+  .live-grid{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+  @media(max-width:800px){.live-grid{grid-template-columns:1fr}}
+  .stage{background:#000;border:2px solid var(--gold-dim);border-radius:14px;overflow:hidden}
+  .stage video{width:100%;aspect-ratio:16/9;background:#000;display:block}
+  .stage-bar{padding:10px 14px;display:flex;gap:12px;align-items:center;background:#18181b}
+  .live-badge{background:#e91916;color:#fff;font-weight:800;border-radius:6px;padding:2px 8px;font-size:.8rem}
+  .chat-box{background:#18181b;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column}
+  #live-chat{flex:1;min-height:220px;max-height:340px;overflow-y:auto;font-size:.92rem;margin-bottom:10px}
+  .room-card{background:#18181b;border:1px solid var(--gold-dim);border-radius:12px;padding:14px;margin-bottom:10px}
+  .cat-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .chip{background:#26262c;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:700}
+  .chip:hover{border-color:var(--gold);color:var(--gold)}
 </style>
 </head>
 <body>
@@ -88,6 +106,39 @@
   <p class="note">Post your clip on TikTok or YouTube first, then hit the button and submit the link on Whop — Clixmas x Buffalo Wild Wings pays $1 per 1,000 views, up to $500 a clip.</p></div>
 </header>
 <main>
+
+  
+  <section id="live-now">
+    <h2>🔴 LIVE NOW — Stream From This App</h2>
+    <div class="cat-chips"><span class="chip">🎮 GTA</span><span class="chip">🏆 Fortnite</span><span class="chip">🎯 Call of Duty</span><span class="chip">💬 Just Chatting</span><span class="chip">⛏️ Minecraft</span><span class="chip">👑 Legendary Legacy</span></div>
+    <div class="live-grid">
+      <div>
+        <div class="stage"><video id="stage-video" autoplay playsinline controls></video>
+          <div class="stage-bar"><span id="live-badge" class="live-badge" style="display:none">● LIVE</span>
+          <strong id="stage-title">Dolo45 Clips Stage</strong><span>👁 <span id="viewer-count">0</span> watching</span></div></div>
+        <p id="live-status" class="note">Go live from your camera or screen — viewers watch and chat right here. Powered by the Goin Global streaming engine.</p>
+        <p id="turn-note" class="note"></p>
+        <form onsubmit="return false">
+          <label>Your streamer name</label><input id="live-name" placeholder="Dolo45" maxlength="32">
+          <label>Stream title</label><input id="live-title" placeholder="Legendary Legacy live — clip this!" maxlength="80">
+          <label>Category</label><input id="live-category" placeholder="Just Chatting / GTA / Fortnite" maxlength="32">
+          <label><input type="checkbox" id="restream-toggle"> Also send to Restream (YouTube/Twitch/Facebook) if configured</label>
+          <div class="row">
+            <button class="btn" id="go-live" type="button">🔴 GO LIVE (Camera)</button>
+            <button class="btn ghost" id="go-live-screen" type="button">🖥️ Share Screen</button>
+            <button class="btn ghost" id="mute-btn" type="button">🎙️ Mute</button>
+            <button class="btn ghost" id="cam-btn" type="button">📷 Cam</button>
+            <button class="btn" id="end-live" type="button" style="display:none;background:#e91916;color:#fff">End Stream</button>
+          </div>
+        </form>
+        <h3>Live Rooms</h3><div id="live-rooms"><p class="note">Checking who is live…</p></div>
+      </div>
+      <div class="chat-box"><h3>💬 Stream Chat</h3><div id="live-chat"></div>
+        <div class="row"><input id="chat-input" placeholder="Say something…" maxlength="200" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0f0f12;color:var(--text)">
+        <button class="btn" id="chat-send" type="button">Send</button></div>
+      </div>
+    </div>
+  </section>
 
   <section id="top-streamers">
     <h2>Top 3 Streamers Right Now</h2>
@@ -633,5 +684,5 @@
   loadClips();
 })();
 </script>
-</body>
+<script src="/socket.io/socket.io.js"></script><script src="/live.js"></script></body>
 </html>

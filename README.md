@@ -112,3 +112,7 @@ When the Top 3 refreshes, the best clip of each top streamer is queued for every
 3. The session lasts 7 days. To remove a clip, hit **Delete** next to it in the list. Sign out when done.
 
 If the PIN is wrong — or not set on Render yet — login answers 401 and says nothing more. The PIN is never logged and never echoed back.
+
+## Live streaming (Goin Global merged 2026-12-24)
+Streamer stage on homepage: GO LIVE camera/screen (WebRTC getUserMedia/getDisplayMedia), live rooms, viewer count, stream chat. Engine adapted from dolo-dev-kid/goin-global signaling + Restream relay (no paywall/JWT in Clips yet).
+Env: TURN_URL/TURN_USERNAME/TURN_CREDENTIAL (recommended, strict NAT), RESTREAM_STREAM_KEY + RESTREAM_RTMP_URL (optional multistream), FFMPEG_PATH optional.

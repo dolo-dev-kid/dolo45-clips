@@ -49,6 +49,8 @@ app.get('/u/:name', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'profile.html'));
 });
 
+app.get('/api/live/rooms', (req,res)=>res.json({rooms:require('./src/live').publicRooms()}));
+app.get('/api/live/config', (req,res)=>res.json({turnConfigured:!!process.env.TURN_URL, restreamConfigured:require('./src/restream').restreamConfigured(), engine:'goin-global-webrtc'}));
 // Page fallback — everything else serves the clips page.
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
@@ -64,7 +66,9 @@ app.use((err, req, res, next) => {
 });
 
 // Start listening FIRST, then connect to Mongo in the background.
-const server = app.listen(config.port, () => {
+const httpServer = require('http').createServer(app);
+require('./src/live').attachLive(httpServer);
+const server = httpServer.listen(config.port, () => {
   console.log(`[dolo45-clips] listening on ${config.port}`);
   connectDb();
 });
