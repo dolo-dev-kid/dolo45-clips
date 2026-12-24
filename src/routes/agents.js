@@ -19,6 +19,8 @@ const { publicAgents, publicCategories, bestScoredByCategory } = require('../age
 const { runAgentDesk } = require('../agentDesk');
 const { whopStatus, listWhopCampaigns } = require('../whop');
 const { aiStatus, agentChat } = require('../ai');
+const { summarize } = require('../analytics');
+const { Clip } = require('../models');
 const { agentById } = require('../agents');
 
 const router = express.Router();
@@ -44,7 +46,7 @@ function publicJob(j) {
     title: j.title, gamer: j.gamer, game: j.game, clipUrl: j.clipUrl,
     postedUrl: j.postedUrl, campaignId: j.campaignId, campaignTitle: j.campaignTitle,
     score: j.score, caption: j.caption, brief: j.brief, rightsStatus: j.rightsStatus,
-    status: j.status, note: j.note, resultUrl: j.resultUrl,
+    status: j.status, note: j.note, resultUrl: j.resultUrl, views: j.views || 0, revenueUsd: j.revenueUsd || 0,
     createdAt: j.createdAt, completedAt: j.completedAt,
   };
 }
@@ -158,6 +160,56 @@ router.get('/whop/queue', async (req, res) => {
     return res.json({ ...base, queue: rows.map(publicJob) });
   } catch (err) {
     return res.status(500).json({ error: 'Could not load the Whop queue right now.' });
+  }
+});
+
+
+// $500 goal progress (public, real numbers only).
+router.get('/goal', async (req, res) => {
+  if (!isConnected()) {
+    return res.json({ goalUsd: 500, revenueUsd: 0, remainingUsd: 500, progressPct: 0,
+      note: 'Database not connected — earnings unavailable until Mongo is attached. No demo numbers.' });
+  }
+  try {
+    const [jobs, clips] = await Promise.all([
+      AgentJob.find({}).lean(), Clip.find({}).select('_id').lean(),
+    ]);
+    const a = summarize(jobs, clips);
+    return res.json({ goalUsd: a.goalUsd, revenueUsd: a.revenueUsd, remainingUsd: a.remainingUsd,
+      progressPct: a.progressPct, totalViews: a.totalViews, whop: a.whop, honesty: a.honesty });
+  } catch (err) {
+    return res.status(500).json({ error: 'Could not load goal progress right now.' });
+  }
+});
+
+// Admin analytics: earnings per clip / agent / platform / category,
+// Whop views + revenue, $500 progress.
+router.get('/admin/analytics', requireAdmin, async (req, res) => {
+  if (needDb(res)) return;
+  try {
+    const [jobs, clips] = await Promise.all([
+      AgentJob.find({}).sort({ createdAt: -1 }).limit(1000).lean(),
+      Clip.find({}).select('_id').lean(),
+    ]);
+    return res.json(summarize(jobs, clips));
+  } catch (err) {
+    console.error('[dolo45-clips] analytics failed', err.message);
+    return res.status(500).json({ error: 'Could not load analytics right now.' });
+  }
+});
+
+// Record REAL stats for a job (from Whop/platform dashboard).
+router.post('/admin/agent-jobs/:id/stats', requireAdmin, async (req, res) => {
+  if (needDb(res)) return;
+  const views = Math.max(0, parseInt(req.body && req.body.views, 10) || 0);
+  const revenueUsd = Math.max(0, Math.round((parseFloat(req.body && req.body.revenueUsd) || 0) * 100) / 100);
+  try {
+    const updated = await AgentJob.findByIdAndUpdate(req.params.id,
+      { views, revenueUsd }, { returnDocument: 'after' });
+    if (!updated) return res.status(404).json({ error: 'That agent job was not found.' });
+    return res.json(publicJob(updated));
+  } catch (err) {
+    return res.status(500).json({ error: 'Could not save stats right now.' });
   }
 });
 

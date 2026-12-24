@@ -124,6 +124,11 @@
     <p class="note" id="whop-status">Checking Whop / Content Rewards status…</p>
   </section>
 
+  <section id="goal">
+    <h2>💰 $500 Goal</h2>
+    <p class="note" id="goal-status">Checking real earnings…</p>
+  </section>
+
   <section id="agent-chat">
     <h2>Talk To The Agents</h2>
     <p class="note" id="ai-status">Checking agent AI…</p>
@@ -611,6 +616,13 @@
       }).join('');
     } catch (err) { box.innerHTML = '<p class="note">Top 5 could not load right now.</p>'; }
   }
+
+  fetch('/api/goal').then(function (r) { return r.json(); }).then(function (d) {
+    document.getElementById('goal-status').textContent =
+      '$' + Number(d.revenueUsd || 0).toFixed(2) + ' of $500 (' + (d.progressPct || 0) + '%) — $' +
+      Number(d.remainingUsd || 500).toFixed(2) + ' to go · ' + Number(d.totalViews || 0).toLocaleString() +
+      ' views. Real numbers only, no demo.' + (d.note ? ' ' + d.note : '');
+  }).catch(function () {});
 
   loadTop3();
   loadTop5();

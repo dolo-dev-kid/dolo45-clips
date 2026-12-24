@@ -64,10 +64,10 @@
 
 
     <section id="agent-section">
-      <h2>👑 Agent Clip Desk — Christy · Amber · Gunzz</h2>
+      <h2>👑 Agent Clip Desk — Christy · Amber · Gunzz · Destiny</h2>
       <p class="note">One run pulls the Top 25 in five categories, queues the best-scored clip per category for credited posting + an original MP4 promo, and creates Whop jobs only for eligible best-scored clips on joined campaigns.</p>
       <div class="row">
-        <button class="btn" id="agent-run-btn" type="button">Run Christy, Amber &amp; Gunzz</button>
+        <button class="btn" id="agent-run-btn" type="button">Run all 4 agents</button>
         <button class="btn ghost" id="agent-jobs-btn" type="button">Load agent jobs</button>
       </div>
       <div id="agent-status" class="note" role="status"></div>
@@ -91,6 +91,13 @@
         <div><button class="btn" type="submit">Save campaign</button></div>
         <div id="whop-status" class="note" role="status"></div>
       </form>
+    </section>
+
+    <section id="analytics-section">
+      <h2>💰 Earnings Analytics — $500 Goal</h2>
+      <p class="note">Real recorded numbers only — no demo metrics. Views/revenue update when real Whop/platform stats are recorded per job.</p>
+      <div class="row"><button class="btn" id="analytics-btn" type="button">Load analytics</button></div>
+      <div id="analytics-box"><p class="note">Not loaded yet.</p></div>
     </section>
 
     <section id="twin-section" class="hidden">
@@ -315,6 +322,39 @@
     } catch (err) { box.innerHTML = '<p class="note">Agent jobs could not load.</p>'; }
   }
   document.getElementById('agent-jobs-btn').addEventListener('click', loadAgentJobs);
+  document.getElementById('analytics-btn').addEventListener('click', async function () {
+    var box = document.getElementById('analytics-box');
+    box.innerHTML = '<p class="note">Loading…</p>';
+    try {
+      var r = await fetch('/api/admin/analytics', { headers: headers() });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) { box.innerHTML = '<p class="note">' + esc(d.error || 'Analytics could not load.') + '</p>'; return; }
+      function table(title, obj) {
+        var rows = Object.keys(obj || {}).map(function (k) {
+          var v = obj[k];
+          return '<tr><td>' + esc(k) + '</td><td>' + v.clips + '</td><td>' + Number(v.views).toLocaleString() +
+            '</td><td>$' + Number(v.revenueUsd).toFixed(2) + '</td><td>' + v.submitted + '</td></tr>';
+        }).join('');
+        return '<h3>' + title + '</h3>' + (rows
+          ? '<table><tr><th>Name</th><th>Clips</th><th>Views</th><th>Revenue</th><th>Whop submitted</th></tr>' + rows + '</table>'
+          : '<p class="note">Nothing recorded yet.</p>');
+      }
+      box.innerHTML =
+        '<p><strong>$' + Number(d.revenueUsd).toFixed(2) + ' of $' + d.goalUsd + ' (' + d.progressPct + '%)</strong> — $' +
+        Number(d.remainingUsd).toFixed(2) + ' to go · ' + Number(d.totalViews).toLocaleString() + ' total views · ' +
+        d.feedClips + ' feed clips · Whop: ' + d.whop.submitted + ' submitted, ' + d.whop.queued + ' queued, ' +
+        d.whop.blocked + ' blocked, ' + Number(d.whop.views).toLocaleString() + ' Whop views, $' + Number(d.whop.revenueUsd).toFixed(2) + ' Whop revenue</p>' +
+        table('Per agent', d.perAgent) + table('Per platform', d.perPlatform) + table('Per category', d.perCategory) +
+        '<h3>Per clip (top earners)</h3>' + ((d.perClip || []).length
+          ? d.perClip.slice(0, 25).map(function (c) {
+              return '<div class="item"><h3>' + esc(c.agent) + ' · ' + esc(c.platform) + ' · score ' + c.score + ' · ' + esc(c.status) + '</h3>' +
+                '<p>' + esc(c.gamer) + ' — ' + esc(c.title) + '</p><p>' + Number(c.views).toLocaleString() + ' views · $' +
+                Number(c.revenueUsd).toFixed(2) + (c.campaignTitle ? ' · ' + esc(c.campaignTitle) : '') + '</p></div>';
+            }).join('')
+          : '<p class="note">No clips recorded yet — run the agents.</p>') +
+        '<p class="note">' + esc(d.honesty) + '</p>';
+    } catch (err) { box.innerHTML = '<p class="note">Analytics could not load.</p>'; }
+  });
   document.getElementById('agent-run-btn').addEventListener('click', async function () {
     var st = document.getElementById('agent-status');
     st.textContent = 'Agents are finding live clips…';

@@ -96,6 +96,8 @@ const agentJobSchema = new mongoose.Schema({
   status: { type: String, enum: ['pending', 'dispatched', 'done', 'failed', 'blocked'], default: 'pending' },
   note: { type: String, trim: true, maxlength: 500, default: '' },
   resultUrl: { type: String, trim: true, maxlength: 1000, default: '' },
+  views: { type: Number, default: 0, min: 0 },
+  revenueUsd: { type: Number, default: 0, min: 0 },
   createdAt: { type: Date, default: Date.now },
   completedAt: { type: Date, default: null },
 });
