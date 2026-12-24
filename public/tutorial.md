@@ -61,6 +61,8 @@ visitors see it on their first visit, and anyone can reopen it with the
 - The Legendary Legacy hustle series lives on the homepage and on
   Dolo45 Media. Episodes marked "in production" are being made — playable
   episodes appear there when they are ready.
+- Format: nine 90-second clips per episode = 13.5 minutes per episode.
+  Christy speaks like a New Yorker; Terry speaks like a Southerner.
 
 ## 8. Admin (Wesley only) 🔐
 - Wesley signs in at `/admin`. First sign-in uses the starter PIN he
