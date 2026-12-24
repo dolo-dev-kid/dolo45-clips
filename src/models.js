@@ -140,4 +140,18 @@ const agentRunSchema = new mongoose.Schema({
 });
 const AgentRun = mongoose.models.AgentRun || mongoose.model('AgentRun', agentRunSchema, 'agent_runs');
 
-module.exports = { Clip, PublishJob, Profile, AgentJob, WhopCampaign, AgentRun };
+// Setting: small key/value store. adminPin row holds Wesley's
+// scrypt-hashed admin PIN (never plain text), mustChangePin while
+// the starter PIN is in place, and sessionVersion (rotated on PIN
+// change so older indefinite tokens stop working).
+const settingSchema = new mongoose.Schema({
+  key: { type: String, required: true, unique: true, trim: true, maxlength: 80 },
+  pinSalt: { type: String, default: '' },
+  pinHash: { type: String, default: '' },
+  mustChangePin: { type: Boolean, default: true },
+  sessionVersion: { type: Number, default: 0 },
+  updatedAt: { type: Date, default: Date.now },
+});
+const Setting = mongoose.models.Setting || mongoose.model('Setting', settingSchema, 'settings');
+
+module.exports = { Clip, PublishJob, Profile, AgentJob, WhopCampaign, AgentRun, Setting };

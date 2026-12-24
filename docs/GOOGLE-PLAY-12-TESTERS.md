@@ -22,7 +22,7 @@ analytics and `/api/goal` come from recorded job stats.
    `KICK_CLIENT_SECRET` — Top 5×5 discovery. No keys = empty board,
    never fake streamers.
 3. `MONGODB_URI` — feed posting, job queue, analytics persistence.
-4. `CLIPS_ADMIN_PIN` — Wesley sets it; admin/analytics locked until then.
+4. Admin PIN — starter PIN at /admin forces Wesley to save his own hashed PIN; admin/analytics locked until then.
 5. Whop: join campaigns, register them in admin (joined + rights
    confirmed), `WHOP_USER_OAUTH_TOKEN` (scope
    `bounty:submission:create`) for API submission. Account API key

@@ -96,16 +96,35 @@
   .cat-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
   .chip{background:#26262c;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:700}
   .chip:hover{border-color:var(--gold);color:var(--gold)}
+  .tutorial{background:linear-gradient(180deg,#1a1405,var(--card));border:2px solid var(--gold);border-radius:14px;padding:20px;margin:18px 0}
+  .tutorial ol{margin:10px 0;padding-left:22px}.tutorial li{margin:8px 0}
+  .tutorial .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 </style>
 </head>
 <body>
 <header>
   <h1>DOLO45 CLIPS</h1>
   <p>Clip the game, get paid. The best gaming moments, who to clip, and how the money works — from Wesley Robinson (Dolo45).</p>
-  <div class="cta-row"><a class="btn" href="https://contentrewards.com/c/campaigns/78632a7e-a207-495a-aeae-aecaad4fa3c3" target="_blank" rel="noopener">Get Paid — Push Your Clips to Whop</a>
+  <div class="cta-row"><button class="btn ghost" id="tutorial-open" type="button">📖 How to use this app</button> <a class="btn" href="https://contentrewards.com/c/campaigns/78632a7e-a207-495a-aeae-aecaad4fa3c3" target="_blank" rel="noopener">Get Paid — Push Your Clips to Whop</a>
   <p class="note">Post your clip on TikTok or YouTube first, then hit the button and submit the link on Whop — Clixmas x Buffalo Wild Wings pays $1 per 1,000 views, up to $500 a clip.</p></div>
 </header>
 <main>
+  <section id="tutorial" class="tutorial" hidden>
+    <h2>📖 Welcome to Dolo45 Clips — How To Use This App 👑</h2>
+    <p class="note">New here? Start here. Clip the game, get paid — best clips only, because only good clips earn.</p>
+    <ol>
+      <li><strong>🔴 Watch live:</strong> the LIVE NOW stage and Live Rooms show who is streaming from the app. Tap a room to watch and chat.</li>
+      <li><strong>🎥 Go live:</strong> type your streamer name, title and category, tap <strong>GO LIVE (Camera)</strong>, allow camera/mic. On computer, Share Screen works too. End Stream when done.</li>
+      <li><strong>👑 Agent Clip Desk:</strong> Christy, Amber, Gunzz and Destiny rank the Top 25 live streamers in five categories and score their best clips. Only the best-scored clip per category gets queued for Whop.</li>
+      <li><strong>✂️ Submit a clip:</strong> post it on TikTok/YouTube/Twitch first, then add title, gamer, game and link in Submit a Clip. Only use footage you have rights or campaign clearance for.</li>
+      <li><strong>🌟 Clipper profile:</strong> make your own page with picture, theme song and bio. Post under your profile name and your clips collect there.</li>
+      <li><strong>💰 Get paid:</strong> join a Whop / Content Rewards campaign, follow its rules, post your clip, submit your post link. Pay is per verified views — never pay to join a clip program.</li>
+    </ol>
+    <div class="row">
+      <button class="btn" id="tutorial-done" type="button">Got it — let&rsquo;s clip 👑</button>
+      <a class="btn ghost" href="/tutorial.md" target="_blank" rel="noopener">Full tutorial</a>
+    </div>
+  </section>
 
   
   <section id="live-now">
@@ -682,6 +701,18 @@
   loadChannels();
   loadProfiles();
   loadClips();
+})();
+</script>
+<script>
+(function(){
+  var KEY='dolo45-clips-tutorial-seen';
+  var box=document.getElementById('tutorial');
+  function open(){ box.hidden=false; box.scrollIntoView({behavior:'smooth',block:'start'}); }
+  function close(){ box.hidden=true; try{localStorage.setItem(KEY,'1');}catch(e){} }
+  document.getElementById('tutorial-open').addEventListener('click',open);
+  document.getElementById('tutorial-done').addEventListener('click',close);
+  var seen=false; try{seen=localStorage.getItem(KEY)==='1';}catch(e){}
+  if(!seen) box.hidden=false;
 })();
 </script>
 <script src="/socket.io/socket.io.js"></script><script src="/live.js"></script></body>

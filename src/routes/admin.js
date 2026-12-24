@@ -1,5 +1,8 @@
 // Dolo45 Clips — admin API (Wesley, Dolo45, PIN at /admin).
-//   POST   /api/admin/login — { pin } -> { token } (7-day session)
+//   POST   /api/admin/login — { pin } -> { token, mustChangePin }
+//          (indefinite session; starter PIN forces a PIN change)
+//   GET    /api/admin/session — { ok, mustChangePin }
+//   POST   /api/admin/change-pin — { currentPin?, newPin } -> { token }
 //   GET    /api/admin/clips — newest first
 //   DELETE /api/admin/clips/:id
 // Every route except login requires the admin JWT (see src/auth.js).
@@ -7,7 +10,7 @@
 const express = require('express');
 const { Clip } = require('../models');
 const { isConnected } = require('../db');
-const { signAdminToken, requireAdmin, checkPin } = require('../auth');
+const { signAdminToken, requireAdmin, checkPin, validNewPin, savePin, pinMatches, getSetting, tooManyFailures, recordFailure, clearFailures } = require('../auth');
 const { askTwin } = require('../twinAgent');
 
 const router = express.Router();
@@ -32,15 +35,65 @@ function needDb(res) {
   return false;
 }
 
-// Login: wrong PIN, missing PIN, or no PIN configured all answer the
-// same 401 — never say which one it was.
-router.post('/login', (req, res) => {
-  const pin = typeof req.body?.pin === 'string' ? req.body.pin : '';
-  const role = checkPin(pin);
-  if (!role) {
-    return res.status(401).json({ error: 'That PIN did not work.' });
+// Login: wrong/missing PIN answers one plain 401. Starter PIN
+// signs in with mustChangePin:true and every other admin API stays
+// locked (403 PIN_CHANGE_REQUIRED) until Wesley saves his own PIN.
+router.post('/login', async (req, res) => {
+  if (needDb(res)) return;
+  const ip = req.ip || 'unknown';
+  if (tooManyFailures(ip)) {
+    return res.status(429).json({ error: 'Too many wrong PIN tries. Please wait 15 minutes and try again.' });
   }
-  return res.json({ token: signAdminToken(role), role });
+  const pin = typeof req.body?.pin === 'string' ? req.body.pin : '';
+  try {
+    const result = await checkPin(pin);
+    if (!result.ok) {
+      recordFailure(ip);
+      return res.status(401).json({ error: 'Wrong PIN. Please try again.' });
+    }
+    clearFailures(ip);
+    return res.json({
+      token: signAdminToken(result.setting),
+      role: 'admin',
+      mustChangePin: result.mustChangePin,
+    });
+  } catch (err) {
+    console.error('[dolo45-clips] admin login failed', err.message);
+    return res.status(500).json({ error: 'Could not sign in right now — please try again.' });
+  }
+});
+
+router.get('/session', requireAdmin, (req, res) => {
+  return res.json({ ok: true, role: 'admin', mustChangePin: Boolean(req.adminMustChangePin) });
+});
+
+// Change PIN: forced on first sign-in (starter session), voluntary
+// after that (current PIN required). New PIN: 4-12 numbers, not the
+// starter, not the same as current. Saved scrypt-hashed in Mongo;
+// sessions rotate so older tokens stop working; fresh token back.
+router.post('/change-pin', requireAdmin, async (req, res) => {
+  if (needDb(res)) return;
+  const newPin = typeof req.body?.newPin === 'string' ? req.body.newPin : '';
+  const currentPin = typeof req.body?.currentPin === 'string' ? req.body.currentPin : '';
+  if (!validNewPin(newPin)) {
+    return res.status(400).json({ error: 'Choose a new PIN with 4 to 12 numbers. It cannot be the starter PIN.' });
+  }
+  try {
+    const setting = await getSetting();
+    if (!req.adminMustChangePin) {
+      if (!pinMatches(currentPin, setting)) {
+        return res.status(401).json({ error: 'Wrong PIN. Please try again.' });
+      }
+      if (pinMatches(newPin, setting)) {
+        return res.status(400).json({ error: 'That is already your PIN. Choose a different one.' });
+      }
+    }
+    const saved = await savePin(newPin);
+    return res.json({ ok: true, token: signAdminToken(saved), role: 'admin', mustChangePin: false });
+  } catch (err) {
+    console.error('[dolo45-clips] change PIN failed', err.message);
+    return res.status(500).json({ error: 'Could not save your new PIN right now — please try again.' });
+  }
 });
 
 router.get('/clips', requireAdmin, async (req, res) => {

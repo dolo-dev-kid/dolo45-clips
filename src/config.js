@@ -2,9 +2,10 @@
 // MONGO_DB_NAME, default 'dolo45-clips' on the shared Tap In Atlas
 // cluster.
 //
-// Clips admin (Wesley, Dolo45): CLIPS_ADMIN_PIN is the personal PIN
-// he signs in with at /admin. There is NO working default — if the
-// PIN is unset, admin login is refused outright (see src/auth.js).
+// Clips admin (Wesley, Dolo45): first sign-in at /admin uses the
+// starter PIN Wesley chose; he is forced to save his own PIN
+// (scrypt-hashed in Mongo settings) before any admin API opens.
+// See src/auth.js. No PIN lives in env or code beyond the starter.
 // JWT_SECRET signs the admin session token; set a fresh random one in
 // production, never reuse another app's secret.
 function envInt(name, fallback) {
@@ -17,9 +18,8 @@ const config = {
   mongoUri: process.env.MONGODB_URI || '',
   mongoDbName: process.env.MONGO_DB_NAME || 'dolo45-clips',
   publicUrl: (process.env.PUBLIC_URL || 'https://dolo45-clips.onrender.com').replace(/\/$/, ''),
-  adminPin: process.env.CLIPS_ADMIN_PIN || '',
   jwtSecret: process.env.JWT_SECRET || 'dolo45-clips-dev-secret-change-me',
-  jwtExpiresIn: '7d',
+  // Admin sessions are indefinite until sign-out or PIN change.
   // Top 3 streamers engine — free API keys from Wesley's own accounts.
   // With none set, /api/top-streamers answers honestly with an empty
   // top list and every source 'not-configured'; nothing is faked.
@@ -86,7 +86,6 @@ const config = {
 };
 
 if (!config.mongoUri) console.warn('[dolo45-clips] WARNING: MONGODB_URI is not set');
-if (!config.adminPin) console.warn('[dolo45-clips] WARNING: CLIPS_ADMIN_PIN is not set — clips admin login is disabled until Wesley sets one');
 if (!config.twitchClientId && !config.youtubeApiKey && !config.kickClientId) console.warn('[dolo45-clips] WARNING: no streamer API keys set — the Top 3 section shows setup until Twitch, YouTube or Kick keys are added');
 if (config.jwtSecret === 'dolo45-clips-dev-secret-change-me') {
   console.warn('[dolo45-clips] WARNING: using dev JWT_SECRET — set a real one in production');

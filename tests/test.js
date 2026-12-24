@@ -2,9 +2,9 @@
 // (mongodb-memory-server). No mockups, no test data left in the repo.
 // Run: npm test
 //
-// The admin PIN here is a TEST-ONLY PIN (TEST-CLIPS-PIN-1234). It is
-// never a real PIN: the real CLIPS_ADMIN_PIN is set by Wesley on
-// Render only, never in any committed file.
+// Admin PIN flow: starter PIN forces a change; tests then save a
+// TEST-ONLY PIN (13579). Wesley's real PIN is hashed in Mongo only,
+// never in any committed file.
 'use strict';
 
 const test = require('node:test');
@@ -16,7 +16,6 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 // Env BEFORE any src/ requires: src/config.js captures these values
 // at require time.
 process.env.JWT_SECRET = 'test-only-jwt-secret';
-process.env.CLIPS_ADMIN_PIN = 'TEST-CLIPS-PIN-1234';
 process.env.PORT = '0';
 process.env.AGENT_RUN_MINUTES = '0';
 
@@ -139,43 +138,97 @@ test('health ok; page serves with Top Gamers + How Clipping Pays + scam warning 
   assert.match(adminHtml, /id="login-form"/);
 });
 
-test('admin login gating: wrong PIN 401, empty PIN 401, correct PIN 200 with token; no token 401 on admin routes', async () => {
-  const wrong = await login('nope-not-the-pin');
+test('admin PIN: starter forces change, APIs locked 403, saved PIN hashed, sessions rotate', async () => {
+  const wrong = await login('9999');
   assert.equal(wrong.status, 401);
+  assert.match((await wrong.json()).error, /Wrong PIN/);
+  assert.equal((await login('')).status, 401);
 
-  const empty = await login('');
-  assert.equal(empty.status, 401);
+  // Starter PIN signs in but must change.
+  const starter = await login('0000');
+  assert.equal(starter.status, 200);
+  const starterBody = await starter.json();
+  assert.equal(starterBody.mustChangePin, true);
+  const starterHeaders = { 'Content-Type': 'application/json', Authorization: `Bearer ${starterBody.token}` };
 
-  const good = await login('TEST-CLIPS-PIN-1234');
-  assert.equal(good.status, 200);
-  const body = await good.json();
-  assert.ok(body.token, 'login returns a token');
-  assert.equal(body.role, 'admin');
-  adminToken = body.token;
+  // Every other admin API is locked until the PIN is changed.
+  const locked = await fetch(`${base}/api/admin/clips`, { headers: starterHeaders });
+  assert.equal(locked.status, 403);
+  assert.equal((await locked.json()).code, 'PIN_CHANGE_REQUIRED');
+  const lockedAnalytics = await fetch(`${base}/api/admin/analytics`, { headers: starterHeaders });
+  assert.equal(lockedAnalytics.status, 403);
 
-  // No token at all -> 401 on admin routes.
-  const noTokenList = await fetch(`${base}/api/admin/clips`);
-  assert.equal(noTokenList.status, 401);
-  const noTokenDel = await fetch(`${base}/api/admin/clips/000000000000000000000000`, { method: 'DELETE' });
-  assert.equal(noTokenDel.status, 401);
+  // Session endpoint reports the forced change.
+  const sess = await (await fetch(`${base}/api/admin/session`, { headers: starterHeaders })).json();
+  assert.equal(sess.mustChangePin, true);
 
-  // A garbage token -> 401 too.
-  const badToken = await fetch(`${base}/api/admin/clips`, {
-    headers: { Authorization: 'Bearer not-a-real-token' },
+  // Starter itself / bad formats are refused as the new PIN.
+  for (const bad of ['0000', '123', 'abcd', '1234567890123']) {
+    const r = await fetch(`${base}/api/admin/change-pin`, {
+      method: 'POST', headers: starterHeaders, body: JSON.stringify({ newPin: bad }),
+    });
+    assert.equal(r.status, 400, `bad new PIN rejected: ${bad}`);
+  }
+
+  // Save Wesley's own (test-only) PIN.
+  const changed = await fetch(`${base}/api/admin/change-pin`, {
+    method: 'POST', headers: starterHeaders, body: JSON.stringify({ newPin: '13579' }),
   });
-  assert.equal(badToken.status, 401);
+  assert.equal(changed.status, 200);
+  const changedBody = await changed.json();
+  assert.equal(changedBody.mustChangePin, false);
+  adminToken = changedBody.token;
+
+  // Starter token rotated out; starter PIN no longer signs in.
+  assert.equal((await fetch(`${base}/api/admin/clips`, { headers: starterHeaders })).status, 401);
+  assert.equal((await login('0000')).status, 401);
+
+  // Saved PIN signs in, no forced change, indefinite token (no exp).
+  const good = await login('13579');
+  assert.equal(good.status, 200);
+  const goodBody = await good.json();
+  assert.equal(goodBody.mustChangePin, false);
+  const payload = JSON.parse(Buffer.from(goodBody.token.split('.')[1], 'base64url').toString());
+  assert.equal(payload.exp, undefined);
+
+  // PIN is hashed in Mongo, never plain text.
+  const { Setting } = require('../src/models');
+  const setting = await Setting.findOne({ key: 'adminPin' }).lean();
+  assert.ok(setting.pinHash && setting.pinHash !== '13579' && !setting.pinHash.includes('13579'));
+  assert.equal(setting.mustChangePin, false);
+
+  // Voluntary change needs current PIN and rotates again.
+  const badCurrent = await fetch(`${base}/api/admin/change-pin`, {
+    method: 'POST', headers: authHeaders(), body: JSON.stringify({ currentPin: '0000', newPin: '24680' }),
+  });
+  assert.equal(badCurrent.status, 401);
+  const voluntary = await fetch(`${base}/api/admin/change-pin`, {
+    method: 'POST', headers: authHeaders(), body: JSON.stringify({ currentPin: '13579', newPin: '24680' }),
+  });
+  assert.equal(voluntary.status, 200);
+  const oldToken = adminToken;
+  adminToken = (await voluntary.json()).token;
+  assert.equal((await fetch(`${base}/api/admin/clips`, {
+    headers: { Authorization: `Bearer ${oldToken}` },
+  })).status, 401);
+  assert.equal((await login('13579')).status, 401);
+  assert.equal((await login('24680')).status, 200);
+
+  // No token / garbage token -> 401.
+  assert.equal((await fetch(`${base}/api/admin/clips`)).status, 401);
+  assert.equal((await fetch(`${base}/api/admin/clips`, {
+    headers: { Authorization: 'Bearer not-a-token' },
+  })).status, 401);
 });
 
-test('admin login refused when CLIPS_ADMIN_PIN is unset', async () => {
-  const config = require('../src/config');
-  const saved = config.adminPin;
-  config.adminPin = '';
-  try {
-    const r = await login('TEST-CLIPS-PIN-1234');
-    assert.equal(r.status, 401);
-  } finally {
-    config.adminPin = saved;
-  }
+test('tutorial: onboarding on homepage + tutorial file served', async () => {
+  const page = await (await fetch(`${base}/`)).text();
+  assert.match(page, /id="tutorial"/);
+  assert.match(page, /How To Use This App/);
+  assert.match(page, /tutorial-open/);
+  const tut = await fetch(`${base}/tutorial.md`);
+  assert.equal(tut.status, 200);
+  assert.match(await tut.text(), /Go live from the app/);
 });
 
 test('clips: submit validation (missing fields 400, bad URL host 400), good clip 201, list + gamer/game filters', async () => {
@@ -558,7 +611,7 @@ test('agent desk: Christy/Amber/Gunzz lanes, five categories, sample MP4s, hones
   assert.deepEqual(body.agents.map((a) => a.id), ['christy', 'amber', 'gunzz', 'destiny']);
   assert.equal(body.categories.length, 5);
   assert.deepEqual(body.categories.map((c) => c.id), ['gta', 'fortnite', 'call-of-duty', 'just-chatting-irl', 'minecraft']);
-  assert.equal(body.sampleClips.length, 3);
+  assert.equal(body.sampleClips.length, 4);
   assert.equal(body.whop.canSubmitWhopBounty, false);
   assert.match(body.whop.blocker, /WHOP_USER_OAUTH_TOKEN/);
   for (const clip of body.sampleClips) {

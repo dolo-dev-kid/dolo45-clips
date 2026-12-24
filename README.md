@@ -12,7 +12,8 @@ Same house shape as the PG Skillet legacy page — Node + Express + MongoDB (Mon
 - **Top Gamers to Clip** — a static list on the page (not in the DB): IShowSpeed, Kai Cenat, xQc, Jynxzi, CaseOh, N3on, Adin Ross, Ibai Llanos, Ninja, Valkyrae, WestCol, and Hasan Piker, with each one's platform and what makes them clip-worthy — plus the note that GTA VI is the game of the moment, so clip GTA VI moments first.
 - **How Clipping Pays** — the real numbers: Whop / Content Rewards ~$1 per 1,000 views from clip one, no follower threshold, minus a 10% platform fee; TikTok Creator Rewards excludes reposts (only original videos 1 min+ earn); YouTube Shorts ~$70–$200 per 1M views; Facebook Content Monetization is invite-only; Instagram Reels pay nothing per view; selling clipping as a service $40–$75 per clip; brand deals come once a page has reach.
 - **Scam warning** — never pay to join a clip program (legit ones are free and take their cut out of what you earn); "guaranteed viral" sellers are scams.
-- **Admin** — Wesley signs in at `/admin` with his PIN and can remove clips. PIN login issues a 7-day JWT session.
+- **Admin** — Wesley signs in at `/admin`. First sign-in uses the starter PIN he chose and forces saving his own PIN (4–12 numbers, scrypt-hashed in Mongo settings); every other admin API answers 403 `PIN_CHANGE_REQUIRED` until then. Sessions are indefinite until sign-out or PIN change (change rotates sessions). Voluntary **Change PIN** lives in the panel.
+- **Tutorial / onboarding** — new visitors see a first-visit how-to on the homepage (reopen with **📖 How to use this app**); full text in [docs/TUTORIAL.md](docs/TUTORIAL.md), also served at `/tutorial.md`.
 - **Top 3 Streamers Right Now** — legacy overall top 3 by live viewers across YouTube, Twitch and Kick.
 - **Agent Clip Desk (Christy · Amber · Gunzz)** — the three agents are attached as named lanes: Christy leads Just Chatting/IRL (captions, credit, community), Amber leads Fortnite/Minecraft (trend watch, best-clip picker), Gunzz leads GTA/Call of Duty (gameplay scout, quality check). They rank the **Top 25 live streamers in each of five categories** (GTA, Fortnite, Call of Duty/Warzone, Just Chatting/IRL, Minecraft), score each ranked streamer's best existing clip 0–100, and queue only the **best-scored clip per category** for credited link posting plus an original MP4 promo brief. Playable sample MP4 promos for each agent live at `/videos/christy.mp4`, `/videos/amber.mp4`, `/videos/gunzz.mp4`.
 - **Whop / Content Rewards** — register joined campaigns in `/admin`. Only a best-scored clip at/above the campaign minimum (default 70), with campaign source/rights confirmed and the clip already posted, can become a Whop submission. Whop bounty submissions need Wesley's **user OAuth token** (`WHOP_USER_OAUTH_TOKEN`, scope `bounty:submission:create`); an account API key can read campaigns but cannot author a submission. Content Rewards campaigns on contentrewards.com go through the worker/manual submit path. Blocked jobs say exactly why.
@@ -29,7 +30,9 @@ Same house shape as the PG Skillet legacy page — Node + Express + MongoDB (Mon
 | GET | `/admin` | — | The admin page (PIN login + clips list with delete) |
 | GET | `/api/clips` | — | Clips, newest first (max 200). Filter: `?gamer=` `?game=` (case-insensitive) |
 | POST | `/api/clips` | — | Submit a clip: `{ title, gamer, game, clipUrl, submittedBy? }` → 201, or 400 on missing fields / bad clip host |
-| POST | `/api/admin/login` | — | `{ pin }` → `{ token, role }` (7-day JWT) or 401 |
+| POST | `/api/admin/login` | — | `{ pin }` → `{ token, role, mustChangePin }` (indefinite session) or plain 401 |
+| GET | `/api/admin/session` | Admin JWT | `{ ok, mustChangePin }` |
+| POST | `/api/admin/change-pin` | Admin JWT | `{ currentPin?, newPin }` → fresh `{ token }`; forced after starter sign-in |
 | GET | `/api/top-streamers` | — | Current top 3 + Top 25 + categories + per-source status |
 | GET | `/api/agents` | — | Christy/Amber/Gunzz lanes, five categories, sample MP4s, Whop state |
 | GET | `/api/top25` | — | Top 25 live per category + best-scored clip per category |
@@ -59,7 +62,6 @@ Same house shape as the PG Skillet legacy page — Node + Express + MongoDB (Mon
 
 | Name | Required | Notes |
 | --- | --- | --- |
-| `CLIPS_ADMIN_PIN` | Yes, for admin | Wesley's personal PIN for `/admin`. **No working default** — login is refused while unset. |
 | `JWT_SECRET` | Yes, in production | Random secret that signs the admin session token. Set a fresh one; never reuse another app's secret. |
 | `MONGODB_URI` | Yes | MongoDB Atlas connection string (shared Tap In cluster). |
 | `MONGO_DB_NAME` | No | Defaults to `dolo45-clips`. |
@@ -81,7 +83,7 @@ npm start              # http://localhost:3000
 npm test               # node --test against in-memory Mongo
 ```
 
-Tests use `mongodb-memory-server` — real in-memory Mongo, no test data left behind. The admin PIN in the tests is a test-only PIN, never a real one.
+Tests use `mongodb-memory-server` — real in-memory Mongo, no test data left behind. Tests walk the starter-PIN forced change and save a test-only PIN, never a real one.
 
 ## Agent Clip Desk — what it can and cannot do
 
@@ -101,17 +103,17 @@ When the Top 3 refreshes, the best clip of each top streamer is queued for every
 1. Push this repo to GitHub (do **not** commit `.env` — the real PIN and secrets live only in Render).
 2. In Render: **New → Web Service → Build and deploy from a Git repository**, pick the repo.
 3. Settings: **Runtime** Node, **Build Command** `npm install`, **Start Command** `npm start`. Free instance type is fine.
-4. **Environment variables** (Render dashboard → Environment): set `CLIPS_ADMIN_PIN`, `JWT_SECRET`, `MONGODB_URI`, and `MONGO_DB_NAME=dolo45-clips`. (`PORT` is set by Render automatically.)
+4. **Environment variables** (Render dashboard → Environment): set `JWT_SECRET`, `MONGODB_URI`, and `MONGO_DB_NAME=dolo45-clips`. (`PORT` is set by Render automatically.)
 5. Turn on **Auto-Deploy** (on by default) so every push to the main branch redeploys.
 6. The service URL will be `https://dolo45-clips.onrender.com` (or your chosen name). Free-tier services sleep after inactivity and wake on the next visit.
 
 ## How the admin signs in
 
 1. Open `https://dolo45-clips.onrender.com/admin` (or `http://localhost:3000/admin` locally).
-2. Enter the clips PIN Wesley set in `CLIPS_ADMIN_PIN` on Render.
-3. The session lasts 7 days. To remove a clip, hit **Delete** next to it in the list. Sign out when done.
+2. First time: enter the starter PIN Wesley chose. You land on **Choose your own PIN** — save a 4–12 number PIN; only then does the panel open.
+3. After that, sign in with your saved PIN. You stay signed in until you sign out or change the PIN in the panel (changing it signs out older sessions).
 
-If the PIN is wrong — or not set on Render yet — login answers 401 and says nothing more. The PIN is never logged and never echoed back.
+Wrong PIN answers plainly ("Wrong PIN. Please try again."). The saved PIN is scrypt-hashed in Mongo, never logged and never echoed back.
 
 ## Live streaming (Goin Global merged 2026-12-24)
 Streamer stage on homepage: GO LIVE camera/screen (WebRTC getUserMedia/getDisplayMedia), live rooms, viewer count, stream chat. Engine adapted from dolo-dev-kid/goin-global signaling + Restream relay (no paywall/JWT in Clips yet).

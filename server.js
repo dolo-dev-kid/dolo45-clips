@@ -8,8 +8,9 @@
 // live in Mongo (db 'dolo45-clips' on the shared Tap In Atlas
 // cluster). Clips are LINKS only — no file uploads, Render's disk
 // is ephemeral.
-// Admin: Wesley signs in with his CLIPS_ADMIN_PIN at /admin and can
-// remove clips.
+// Admin: Wesley signs in at /admin (starter PIN forces saving his
+// own hashed PIN) and can remove clips. Tutorial: docs/TUTORIAL.md
+// + first-visit onboarding on the homepage.
 require('dotenv').config();
 const express = require('express');
 const path = require('path');

@@ -43,12 +43,25 @@
 <main>
   <section id="login-section">
     <h2>Sign in</h2>
-    <p>Enter the clips PIN Wesley set. Only he can sign in here.</p>
+    <p>Enter your admin PIN. First time? Use the starter PIN Wesley chose — you will be asked to save your own PIN right away.</p>
     <form id="login-form">
       <label for="pin">Clips PIN</label>
       <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required>
       <div><button class="btn" type="submit">Sign in</button></div>
       <div id="login-status" class="note" role="status"></div>
+    </form>
+  </section>
+
+  <section id="change-pin-section" class="hidden">
+    <h2>Choose your own PIN</h2>
+    <p>That starter PIN only opens this screen. Pick your own PIN (4 to 12 numbers) and save it — then the full admin panel opens, and you stay signed in until you sign out or change it again.</p>
+    <form id="change-pin-form">
+      <label for="new-pin">New PIN</label>
+      <input id="new-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" required>
+      <label for="new-pin-2">Type it again</label>
+      <input id="new-pin-2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" required>
+      <div><button class="btn" type="submit">Save my PIN</button></div>
+      <div id="change-pin-status" class="note" role="status"></div>
     </form>
   </section>
 
@@ -62,6 +75,19 @@
       <div id="clip-admin-list"><p class="note">Loading&hellip;</p></div>
     </section>
 
+
+    <section id="pin-section">
+      <h2>🔐 Admin PIN</h2>
+      <p class="note">You stay signed in until you sign out. Change your PIN any time — older sign-ins stop working.</p>
+      <form id="voluntary-pin-form">
+        <label for="current-pin">Current PIN</label>
+        <input id="current-pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" required>
+        <label for="voluntary-new-pin">New PIN (4 to 12 numbers)</label>
+        <input id="voluntary-new-pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" required>
+        <div><button class="btn ghost" type="submit">Change PIN</button></div>
+        <div id="voluntary-pin-status" class="note" role="status"></div>
+      </form>
+    </section>
 
     <section id="agent-section">
       <h2>👑 Agent Clip Desk — Christy · Amber · Gunzz · Destiny</h2>
@@ -124,8 +150,9 @@
 <script>
 (function () {
   var KEY = 'dolo45-clips-admin-token';
-  var token = sessionStorage.getItem(KEY) || '';
+  var token = localStorage.getItem(KEY) || '';
   var loginSection = document.getElementById('login-section');
+  var changeSection = document.getElementById('change-pin-section');
   var panel = document.getElementById('panel');
 
   function headers() {
@@ -134,8 +161,23 @@
 
   function showPanel(show) {
     loginSection.classList.toggle('hidden', show);
+    changeSection.classList.add('hidden');
     panel.classList.toggle('hidden', !show);
     if (show) loadClips();
+  }
+  function showChangePin() {
+    loginSection.classList.add('hidden');
+    panel.classList.add('hidden');
+    changeSection.classList.remove('hidden');
+  }
+  async function checkSession() {
+    if (!token) return;
+    try {
+      var r = await fetch('/api/admin/session', { headers: headers() });
+      if (r.status === 401) { token = ''; localStorage.removeItem(KEY); showPanel(false); return; }
+      var data = await r.json().catch(function () { return {}; });
+      if (data.mustChangePin) showChangePin(); else showPanel(true);
+    } catch (err) { /* stay on sign-in; token kept for next try */ }
   }
 
   function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -157,10 +199,10 @@
       var data = await r.json().catch(function () { return {}; });
       if (!r.ok) { st.textContent = data.error || 'That PIN did not work.'; return; }
       token = data.token;
-      sessionStorage.setItem(KEY, token);
+      localStorage.setItem(KEY, token);
       document.getElementById('pin').value = '';
       st.textContent = '';
-      showPanel(true);
+      if (data.mustChangePin) showChangePin(); else showPanel(true);
     } catch (err) {
       st.textContent = 'Could not sign in right now — please try again.';
     }
@@ -168,7 +210,7 @@
 
   document.getElementById('signout-btn').addEventListener('click', function () {
     token = '';
-    sessionStorage.removeItem(KEY);
+    localStorage.removeItem(KEY);
     showPanel(false);
   });
 
@@ -179,7 +221,7 @@
     var list = document.getElementById('clip-admin-list');
     try {
       var r = await fetch('/api/admin/clips', { headers: headers() });
-      if (r.status === 401) { token = ''; sessionStorage.removeItem(KEY); showPanel(false); return; }
+      if (r.status === 401) { token = ''; localStorage.removeItem(KEY); showPanel(false); return; }
       var data = await r.json();
       if (!Array.isArray(data) || !data.length) {
         list.innerHTML = '<p class="note">No clips yet.</p>';
@@ -207,7 +249,7 @@
       var r = await fetch('/api/admin/clips/' + encodeURIComponent(del.dataset.delClip), {
         method: 'DELETE', headers: headers()
       });
-      if (r.status === 401) { token = ''; sessionStorage.removeItem(KEY); showPanel(false); return; }
+      if (r.status === 401) { token = ''; localStorage.removeItem(KEY); showPanel(false); return; }
       if (!r.ok) { alert('That did not delete — please try again.'); return; }
       loadClips();
     } catch (err) {
@@ -270,7 +312,7 @@
           campaignRules: rules
         })
       });
-      if (r.status === 401) { token = ''; sessionStorage.removeItem(KEY); showPanel(false); return; }
+      if (r.status === 401) { token = ''; localStorage.removeItem(KEY); showPanel(false); return; }
       var data = await r.json().catch(function () { return {}; });
       if (data.error && !(data.captions && data.captions.length)) {
         twinStatus.textContent = data.error;
@@ -386,6 +428,43 @@
       if (r.ok) e.target.reset();
     } catch (err) { st.textContent = 'Campaign did not save.'; }
   });
+
+  document.getElementById('change-pin-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var st = document.getElementById('change-pin-status');
+    var a = document.getElementById('new-pin').value;
+    var b = document.getElementById('new-pin-2').value;
+    if (a !== b) { st.textContent = 'Those PINs do not match. Type the same PIN twice.'; return; }
+    st.textContent = 'Saving\u2026';
+    try {
+      var r = await fetch('/api/admin/change-pin', { method: 'POST', headers: headers(), body: JSON.stringify({ newPin: a }) });
+      var data = await r.json().catch(function () { return {}; });
+      if (!r.ok) { st.textContent = data.error || 'That PIN could not be saved.'; return; }
+      token = data.token; localStorage.setItem(KEY, token);
+      document.getElementById('new-pin').value = ''; document.getElementById('new-pin-2').value = '';
+      st.textContent = '';
+      showPanel(true);
+    } catch (err) { st.textContent = 'Could not save right now — please try again.'; }
+  });
+
+  document.getElementById('voluntary-pin-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var st = document.getElementById('voluntary-pin-status');
+    st.textContent = 'Saving\u2026';
+    try {
+      var r = await fetch('/api/admin/change-pin', { method: 'POST', headers: headers(), body: JSON.stringify({
+        currentPin: document.getElementById('current-pin').value,
+        newPin: document.getElementById('voluntary-new-pin').value
+      }) });
+      var data = await r.json().catch(function () { return {}; });
+      if (!r.ok) { st.textContent = data.error || 'That PIN could not be saved.'; return; }
+      token = data.token; localStorage.setItem(KEY, token);
+      document.getElementById('current-pin').value = ''; document.getElementById('voluntary-new-pin').value = '';
+      st.textContent = 'PIN saved. Older sign-ins no longer work.';
+    } catch (err) { st.textContent = 'Could not save right now — please try again.'; }
+  });
+
+  checkSession();
 })();
 </script>
 </body>
