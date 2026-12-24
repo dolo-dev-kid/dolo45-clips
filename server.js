@@ -32,6 +32,7 @@ app.get('/api/health', (req, res) => res.json(healthPayload()));
 
 app.use('/api', require('./src/routes/clips'));
 app.use('/api', require('./src/routes/top'));
+app.use('/api', require('./src/routes/agents'));
 app.use('/api', require('./src/routes/publish'));
 app.use('/api', require('./src/routes/profiles'));
 app.use('/api/admin', require('./src/routes/admin'));
@@ -67,5 +68,25 @@ const server = app.listen(config.port, () => {
   console.log(`[dolo45-clips] listening on ${config.port}`);
   connectDb();
 });
+
+// Agent desk scheduler: Christy/Amber/Gunzz finder pass on a cadence.
+// Only runs when Mongo is connected and at least one source key is
+// set, so a keyless deploy never spams empty runs. AGENT_RUN_MINUTES=0
+// disables it; the admin Run button always works.
+if (config.agentRunMinutes > 0 && process.env.NODE_ENV !== 'test') {
+  const { isConnected } = require('./src/db');
+  const timer = setInterval(async () => {
+    const hasSourceKey = config.twitchClientId || config.youtubeApiKey || config.kickClientId;
+    if (!isConnected() || !hasSourceKey) return;
+    try {
+      const { runAgentDesk } = require('./src/agentDesk');
+      const result = await runAgentDesk(config, { trigger: 'schedule' });
+      console.log(`[dolo45-clips] agent run ${result.runId}: ${result.jobsCreated} jobs, ${result.whopJobsCreated} whop`);
+    } catch (err) {
+      console.error('[dolo45-clips] scheduled agent run failed', err.message);
+    }
+  }, config.agentRunMinutes * 60 * 1000);
+  if (timer.unref) timer.unref();
+}
 
 module.exports = { app, server };

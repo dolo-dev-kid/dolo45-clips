@@ -33,6 +33,11 @@ const publishJobSchema = new mongoose.Schema({
   game: { type: String, required: true, trim: true, maxlength: 80 },
   clipUrl: { type: String, required: true, trim: true, maxlength: 1000 },
   channel: { type: String, required: true, trim: true, maxlength: 40 },
+  agent: { type: String, trim: true, maxlength: 40, default: '' },
+  category: { type: String, trim: true, maxlength: 60, default: '' },
+  score: { type: Number, default: 0 },
+  caption: { type: String, trim: true, maxlength: 600, default: '' },
+  rightsStatus: { type: String, trim: true, maxlength: 80, default: 'link-only-needs-permission-to-reupload' },
   status: { type: String, enum: ['pending', 'posted', 'failed', 'skipped'], default: 'pending' },
   note: { type: String, trim: true, maxlength: 300, default: '' },
   postedAt: { type: Date, default: null },
@@ -68,4 +73,69 @@ profileSchema.index({ createdAt: -1 });
 
 const Profile = mongoose.models.Profile || mongoose.model('Profile', profileSchema, 'profiles');
 
-module.exports = { Clip, PublishJob, Profile };
+// AgentJob: one assignment for Christy, Amber or Gunzz.
+// type: post-link (credited found clip), generate-promo (original
+// MP4 brief), whop-submit (best-scored clip to a joined campaign).
+// A job is only done when a worker/agent reports the real result
+// URL — pending means it has not happened yet.
+const agentJobSchema = new mongoose.Schema({
+  agent: { type: String, required: true, trim: true, maxlength: 40 },
+  type: { type: String, enum: ['post-link', 'generate-promo', 'whop-submit'], required: true },
+  category: { type: String, trim: true, maxlength: 60, default: '' },
+  title: { type: String, trim: true, maxlength: 200, default: '' },
+  gamer: { type: String, trim: true, maxlength: 80, default: '' },
+  game: { type: String, trim: true, maxlength: 80, default: '' },
+  clipUrl: { type: String, trim: true, maxlength: 1000, default: '' },
+  postedUrl: { type: String, trim: true, maxlength: 1000, default: '' },
+  campaignId: { type: String, trim: true, maxlength: 120, default: '' },
+  campaignTitle: { type: String, trim: true, maxlength: 200, default: '' },
+  score: { type: Number, default: 0 },
+  caption: { type: String, trim: true, maxlength: 600, default: '' },
+  brief: { type: String, trim: true, maxlength: 2000, default: '' },
+  rightsStatus: { type: String, trim: true, maxlength: 80, default: 'link-only-needs-permission-to-reupload' },
+  status: { type: String, enum: ['pending', 'dispatched', 'done', 'failed', 'blocked'], default: 'pending' },
+  note: { type: String, trim: true, maxlength: 500, default: '' },
+  resultUrl: { type: String, trim: true, maxlength: 1000, default: '' },
+  createdAt: { type: Date, default: Date.now },
+  completedAt: { type: Date, default: null },
+});
+agentJobSchema.index({ status: 1, createdAt: 1 });
+agentJobSchema.index({ agent: 1, status: 1, createdAt: -1 });
+agentJobSchema.index({ type: 1, clipUrl: 1, campaignId: 1, status: 1 });
+const AgentJob = mongoose.models.AgentJob || mongoose.model('AgentJob', agentJobSchema, 'agent_jobs');
+
+// WhopCampaign: a Content Rewards / Whop campaign Wesley has joined.
+// campaignId is a Whop bnty_ id when it is a Whop bounty; a
+// contentrewards.com campaign keeps its URL and submits through the
+// worker/manual path. rightsConfirmed means the campaign source /
+// permission is confirmed for clipping — without it, no submission.
+const whopCampaignSchema = new mongoose.Schema({
+  campaignId: { type: String, trim: true, maxlength: 120, default: '' },
+  title: { type: String, required: true, trim: true, maxlength: 200 },
+  url: { type: String, trim: true, maxlength: 1000, default: '' },
+  category: { type: String, trim: true, maxlength: 60, default: '' },
+  keywords: { type: String, trim: true, maxlength: 300, default: '' },
+  rules: { type: String, trim: true, maxlength: 2000, default: '' },
+  minScore: { type: Number, default: 70 },
+  joined: { type: Boolean, default: false },
+  rightsConfirmed: { type: Boolean, default: false },
+  active: { type: Boolean, default: true },
+  createdAt: { type: Date, default: Date.now },
+});
+whopCampaignSchema.index({ active: 1, category: 1 });
+const WhopCampaign = mongoose.models.WhopCampaign || mongoose.model('WhopCampaign', whopCampaignSchema, 'whop_campaigns');
+
+// AgentRun: one finder pass, with honest counts and blockers.
+const agentRunSchema = new mongoose.Schema({
+  trigger: { type: String, trim: true, maxlength: 40, default: 'manual' },
+  sources: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  categoryCounts: { type: mongoose.Schema.Types.Mixed, default: {} },
+  jobsCreated: { type: Number, default: 0 },
+  publishJobsCreated: { type: Number, default: 0 },
+  whopJobsCreated: { type: Number, default: 0 },
+  blockers: { type: [String], default: [] },
+  createdAt: { type: Date, default: Date.now },
+});
+const AgentRun = mongoose.models.AgentRun || mongoose.model('AgentRun', agentRunSchema, 'agent_runs');
+
+module.exports = { Clip, PublishJob, Profile, AgentJob, WhopCampaign, AgentRun };

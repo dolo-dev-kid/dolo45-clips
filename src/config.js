@@ -44,6 +44,36 @@ const config = {
   // server-to-server, never to the browser.
   twinAgentUrl: (process.env.TWIN_AGENT_URL || 'https://twin-agent-v8yg.onrender.com').replace(/\/$/, ''),
   twinAgentToken: process.env.TWIN_AGENT_TOKEN || '',
+  // Christy / Amber / Gunzz agent desk. Service URLs are their live
+  // agent sites; webhooks are optional assignment push endpoints.
+  // Without a webhook, jobs wait in Mongo for the agent/worker to
+  // pull through the admin agent-jobs API.
+  agentUrls: {
+    christy: (process.env.CHRISTY_AGENT_URL || 'https://christy-73pc.onrender.com').replace(/\/$/, ''),
+    amber: (process.env.AMBER_AGENT_URL || 'https://amber-s45i.onrender.com').replace(/\/$/, ''),
+    gunzz: (process.env.GUNZZ_AGENT_URL || 'https://gunzz.onrender.com').replace(/\/$/, ''),
+  },
+  agentWebhooks: {
+    christy: process.env.CHRISTY_AGENT_WEBHOOK_URL || '',
+    amber: process.env.AMBER_AGENT_WEBHOOK_URL || '',
+    gunzz: process.env.GUNZZ_AGENT_WEBHOOK_URL || '',
+  },
+  agentWebhookToken: process.env.AGENT_WEBHOOK_TOKEN || '',
+  // Agent finder cadence. 0 disables the in-process scheduler; the
+  // admin Run button and /api/admin/agents/run always work.
+  agentRunMinutes: envInt('AGENT_RUN_MINUTES', 60),
+  topCacheMinutes: envInt('TOP_CACHE_MINUTES', 15),
+  // Whop / Content Rewards. Reading campaigns can use an account API
+  // key, but Whop submissions need a USER OAuth credential — an
+  // account API key cannot author a submission. Content Rewards
+  // campaigns on contentrewards.com have no submission API here, so
+  // those stay worker/manual-submit jobs. Nothing submits without a
+  // joined campaign, a posted clip URL, rights/campaign-source
+  // confirmation, and a best-scored clip at/above the minimum.
+  whopApiKey: process.env.WHOP_API_KEY || '',
+  whopUserOAuthToken: process.env.WHOP_USER_OAUTH_TOKEN || '',
+  whopMinScore: envInt('WHOP_MIN_SCORE', 70),
+  whopApiBase: (process.env.WHOP_API_BASE_URL || 'https://api.whop.com/api/v1').replace(/\/$/, ''),
 };
 
 if (!config.mongoUri) console.warn('[dolo45-clips] WARNING: MONGODB_URI is not set');

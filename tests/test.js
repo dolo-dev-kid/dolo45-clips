@@ -18,6 +18,7 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 process.env.JWT_SECRET = 'test-only-jwt-secret';
 process.env.CLIPS_ADMIN_PIN = 'TEST-CLIPS-PIN-1234';
 process.env.PORT = '0';
+process.env.AGENT_RUN_MINUTES = '0';
 
 // mongodb-memory-server defaults its data dir to /tmp (a 512 MB tmpfs
 // that fills fast and strands orphan mongods). Pin it to the home
@@ -114,6 +115,13 @@ test('health ok; page serves with Top Gamers + How Clipping Pays + scam warning 
   assert.match(page, /YouTube Shorts/);
   assert.match(page, /Never pay to join a clip program/);
   assert.match(page, /Guaranteed viral/);
+  assert.match(page, /id="agent-desk"/);
+  assert.match(page, /Agent Clip Desk/);
+  assert.match(page, /\/videos\/christy\.mp4/);
+  assert.match(page, /\/videos\/amber\.mp4/);
+  assert.match(page, /\/videos\/gunzz\.mp4/);
+  assert.match(page, /id="top25"/);
+  assert.match(page, /Top 25 Live/);
   assert.match(page, /id="top-streamers"/);
   assert.match(page, /Top 3 Streamers Right Now/);
   assert.match(page, /id="profiles"/);
@@ -542,4 +550,98 @@ test('ask twin: admin gating, validation, honest setup state with no token confi
   const adminHtml = await (await fetch(`${base}/admin`)).text();
   assert.match(adminHtml, /Ask Twin/);
   assert.match(adminHtml, /twin-rules/);
+});
+
+
+test('agent desk: Christy/Amber/Gunzz lanes, five categories, sample MP4s, honest Whop blocker', async () => {
+  const body = await (await fetch(`${base}/api/agents`)).json();
+  assert.deepEqual(body.agents.map((a) => a.id), ['christy', 'amber', 'gunzz']);
+  assert.equal(body.categories.length, 5);
+  assert.deepEqual(body.categories.map((c) => c.id), ['gta', 'fortnite', 'call-of-duty', 'just-chatting-irl', 'minecraft']);
+  assert.equal(body.sampleClips.length, 3);
+  assert.equal(body.whop.canSubmitWhopBounty, false);
+  assert.match(body.whop.blocker, /WHOP_USER_OAUTH_TOKEN/);
+  for (const clip of body.sampleClips) {
+    const res = await fetch(`${base}${clip.videoUrl}`, { headers: { Range: 'bytes=0-99' } });
+    assert.ok([200, 206].includes(res.status), `${clip.videoUrl} playable`);
+    assert.match(res.headers.get('content-type') || '', /video\/mp4/);
+  }
+});
+
+test('top25: five categories, honestly empty with no API keys', async () => {
+  const body = await (await fetch(`${base}/api/top25`)).json();
+  assert.equal(body.categoryLimit, 25);
+  assert.equal(body.categories.length, 5);
+  assert.ok(body.categories.every((c) => c.count === 0 && c.streamers.length === 0));
+  assert.deepEqual(body.bestScored, []);
+  assert.ok(body.sources.every((x) => x.status === 'not-configured'));
+});
+
+test('agent ranking unit: Top 25 cap, agent lanes, best-scored only', async () => {
+  const engine = require('../src/topStreamers');
+  const { bestScoredByCategory, scoreClip } = require('../src/agents');
+  const rows = [];
+  for (let i = 1; i <= 30; i += 1) {
+    rows.push(engine.streamer('twitch', {
+      name: `Fort${i}`, game: 'Fortnite', viewers: i * 1000,
+      streamUrl: `https://www.twitch.tv/fort${i}`,
+      clips: [{ title: `clip ${i}`, url: `https://clips.twitch.tv/fort${i}`, views: i * 10000 }],
+    }));
+  }
+  rows.push(engine.streamer('youtube', {
+    name: 'GtaStar', game: 'Grand Theft Auto V', viewers: 50000,
+    streamUrl: 'https://www.youtube.com/watch?v=x',
+    clips: [{ title: 'gta moment', url: 'https://www.youtube.com/watch?v=y', views: 900000 }],
+  }));
+  const cats = engine.rankCategories(rows, 25);
+  const fortnite = cats.find((c) => c.id === 'fortnite');
+  assert.equal(fortnite.count, 25);
+  assert.equal(fortnite.agent, 'amber');
+  assert.equal(fortnite.streamers[0].name, 'Fort30');
+  assert.equal(fortnite.streamers[0].rank, 1);
+  assert.ok(fortnite.streamers[0].bestClip.score > 70);
+  const gta = cats.find((c) => c.id === 'gta');
+  assert.equal(gta.agent, 'gunzz');
+  const best = bestScoredByCategory(cats);
+  assert.equal(best.length, 2);
+  assert.ok(best.every((b) => b.score > 0 && b.clip.url));
+  assert.equal(scoreClip({ viewers: 10, rank: 25, category: '' }, { url: '', views: 0 }), 0);
+});
+
+test('whop gate unit: only best-scored, joined, rights-confirmed, posted clips submit', async () => {
+  const { evaluateWhopSubmission } = require('../src/whop');
+  const cfg = { whopMinScore: 70, whopUserOAuthToken: '' };
+  const best = { category: { id: 'fortnite' }, streamer: { name: 'Fort30', game: 'Fortnite' }, clip: { title: 'clip', url: 'https://clips.twitch.tv/x' }, score: 88 };
+  const campaign = { campaignId: 'bnty_test', title: 'Test', category: 'fortnite', keywords: '', minScore: 70, joined: true, rightsConfirmed: true, active: true };
+  const blocked = evaluateWhopSubmission(cfg, campaign, best, '');
+  assert.equal(blocked.eligible, false);
+  assert.ok(blocked.blockers.some((b) => /not posted/.test(b)));
+  assert.ok(blocked.blockers.some((b) => /WHOP_USER_OAUTH_TOKEN/.test(b)));
+  const low = evaluateWhopSubmission({ ...cfg, whopUserOAuthToken: 'user-token' }, campaign, { ...best, score: 40 }, 'https://www.tiktok.com/@dolo45/video/1');
+  assert.equal(low.eligible, false);
+  assert.ok(low.blockers.some((b) => /below the minimum/.test(b)));
+  const ok = evaluateWhopSubmission({ ...cfg, whopUserOAuthToken: 'user-token' }, campaign, best, 'https://www.tiktok.com/@dolo45/video/1');
+  assert.equal(ok.eligible, true);
+  assert.equal(ok.route, 'whop-api');
+});
+
+test('agent run admin gating + honest no-key run; whop campaign registration', async () => {
+  assert.equal((await fetch(`${base}/api/admin/agents/run`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 401);
+  const run = await fetch(`${base}/api/admin/agents/run`, { method: 'POST', headers: authHeaders(), body: '{}' });
+  assert.equal(run.status, 200);
+  const runBody = await run.json();
+  assert.equal(runBody.jobsCreated, 0);
+  assert.equal(runBody.whopJobsCreated, 0);
+  assert.ok(runBody.blockers.some((b) => /twitch: not-configured/.test(b)));
+  assert.ok(runBody.blockers.some((b) => /WHOP_USER_OAUTH_TOKEN/.test(b)));
+
+  const created = await fetch(`${base}/api/admin/whop/campaigns`, {
+    method: 'POST', headers: authHeaders(),
+    body: JSON.stringify({ title: 'Test Fortnite campaign', category: 'fortnite', minScore: 80, joined: true, rightsConfirmed: false }),
+  });
+  assert.equal(created.status, 201);
+  const list = await (await fetch(`${base}/api/whop/campaigns`)).json();
+  assert.equal(list.campaigns.length, 1);
+  assert.equal(list.campaigns[0].minScore, 80);
+  assert.equal(list.whop.canSubmitWhopBounty, false);
 });

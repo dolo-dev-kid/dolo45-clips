@@ -13,7 +13,9 @@ Same house shape as the PG Skillet legacy page — Node + Express + MongoDB (Mon
 - **How Clipping Pays** — the real numbers: Whop / Content Rewards ~$1 per 1,000 views from clip one, no follower threshold, minus a 10% platform fee; TikTok Creator Rewards excludes reposts (only original videos 1 min+ earn); YouTube Shorts ~$70–$200 per 1M views; Facebook Content Monetization is invite-only; Instagram Reels pay nothing per view; selling clipping as a service $40–$75 per clip; brand deals come once a page has reach.
 - **Scam warning** — never pay to join a clip program (legit ones are free and take their cut out of what you earn); "guaranteed viral" sellers are scams.
 - **Admin** — Wesley signs in at `/admin` with his PIN and can remove clips. PIN login issues a 7-day JWT session.
-- **Top 3 Streamers Right Now** — the program watches YouTube, Twitch and Kick across the popular games (GTA, Fortnite, Call of Duty first, plus whatever else is hot), ranks the live streamers by viewers, takes the top 3, and pulls each one's best clips. Refreshes every 15 minutes. Needs free API keys (see below) — with no keys it says so instead of faking data.
+- **Top 3 Streamers Right Now** — legacy overall top 3 by live viewers across YouTube, Twitch and Kick.
+- **Agent Clip Desk (Christy · Amber · Gunzz)** — the three agents are attached as named lanes: Christy leads Just Chatting/IRL (captions, credit, community), Amber leads Fortnite/Minecraft (trend watch, best-clip picker), Gunzz leads GTA/Call of Duty (gameplay scout, quality check). They rank the **Top 25 live streamers in each of five categories** (GTA, Fortnite, Call of Duty/Warzone, Just Chatting/IRL, Minecraft), score each ranked streamer's best existing clip 0–100, and queue only the **best-scored clip per category** for credited link posting plus an original MP4 promo brief. Playable sample MP4 promos for each agent live at `/videos/christy.mp4`, `/videos/amber.mp4`, `/videos/gunzz.mp4`.
+- **Whop / Content Rewards** — register joined campaigns in `/admin`. Only a best-scored clip at/above the campaign minimum (default 70), with campaign source/rights confirmed and the clip already posted, can become a Whop submission. Whop bounty submissions need Wesley's **user OAuth token** (`WHOP_USER_OAUTH_TOKEN`, scope `bounty:submission:create`); an account API key can read campaigns but cannot author a submission. Content Rewards campaigns on contentrewards.com go through the worker/manual submit path. Blocked jobs say exactly why.
 - **Clipper Profiles** — every clipper gets their own customizable page (`/u/:name`): a profile picture, a theme song they pick, a bio, and all the clips they posted under that name. Creating a page needs a name + a personal profile PIN (scrypt-hashed, never plain text); edits need that PIN. Pictures and songs are links only — no uploads.
 - **Auto-Publish** — every top clip is queued for all nine of Wesley's channels (YouTube, TikTok, Instagram, Facebook Page, Fans page, Facebook personal, Twitch, Discord, Tap In). Discord posts straight from the app by webhook; the rest go out through the posting worker or once the channel is connected. Twitch cannot publish clips at all (no public API) and the page says so.
 
@@ -28,7 +30,16 @@ Same house shape as the PG Skillet legacy page — Node + Express + MongoDB (Mon
 | GET | `/api/clips` | — | Clips, newest first (max 200). Filter: `?gamer=` `?game=` (case-insensitive) |
 | POST | `/api/clips` | — | Submit a clip: `{ title, gamer, game, clipUrl, submittedBy? }` → 201, or 400 on missing fields / bad clip host |
 | POST | `/api/admin/login` | — | `{ pin }` → `{ token, role }` (7-day JWT) or 401 |
-| GET | `/api/top-streamers` | — | Current top 3 + per-source status (`ok` / `not-configured` / `error`) |
+| GET | `/api/top-streamers` | — | Current top 3 + Top 25 + categories + per-source status |
+| GET | `/api/agents` | — | Christy/Amber/Gunzz lanes, five categories, sample MP4s, Whop state |
+| GET | `/api/top25` | — | Top 25 live per category + best-scored clip per category |
+| GET | `/api/agent-clips?agent=christy` | — | One agent's category rankings |
+| POST | `/api/admin/agents/run` | Admin JWT | One agent finder/publish/Whop pass |
+| GET | `/api/admin/agent-jobs` | Admin JWT | Agent job queue |
+| POST | `/api/admin/agent-jobs/:id/done` | Admin JWT | Worker reports the real result/posted URL |
+| GET | `/api/whop/campaigns` | — | Registered campaigns + Whop blocker state |
+| POST | `/api/admin/whop/campaigns` | Admin JWT | Register a joined campaign |
+| GET | `/api/admin/whop/discover` | Admin JWT | Read Whop clipping bounties (needs key/token) |
 | POST | `/api/admin/top-streamers/refresh` | Admin JWT | Force a fresh pull, bypassing the 15-minute cache |
 | GET | `/api/publish/channels` | — | All nine channels + status (`ready` / `needs-setup` / `worker` / `not-supported`) |
 | GET | `/api/admin/publish-queue` | Admin JWT | Publish jobs, newest first (max 100) |
@@ -72,12 +83,14 @@ npm test               # node --test against in-memory Mongo
 
 Tests use `mongodb-memory-server` — real in-memory Mongo, no test data left behind. The admin PIN in the tests is a test-only PIN, never a real one.
 
-## Top 3 streamers program — what it can and cannot do
+## Agent Clip Desk — what it can and cannot do
 
-The program finds the top live streamers and their best clips across YouTube, Twitch and Kick. Two honest limits:
+Christy, Amber and Gunzz find the Top 25 live streamers in five categories and their best clips across YouTube, Twitch and Kick. Honest limits:
 
-- **It publishes the best clips that already exist.** It cannot cut brand-new video out of somebody else's raw stream — only the streamer (or someone they approve) can create new clips. Twitch's top clips, YouTube's most-viewed recent videos from the channel, and Kick's channel link (Kick has no clips API) are what it works with.
-- **Every source needs a free key from Wesley's own account** (Twitch app, YouTube API key, Kick app). Discord has no public top-streamers list, so it is a publish destination only, never a source.
+- **Found footage is real and credited.** The agents publish links to clips that already exist. They cannot cut brand-new video out of somebody else's raw stream, and they do not download/re-upload another streamer's footage without permission. Twitch's top clips, YouTube's most-viewed recent videos, and Kick's channel link (Kick has no clips API) are what they work with.
+- **Original MP4 promos are separate.** Each agent has a playable sample MP4 on the page, and every run creates an original promo brief (agent on camera, own brand/music) for a media worker to generate and report back with the real result URL. Pending means not generated yet — never faked.
+- **Every source needs a free key from Wesley's own account** (Twitch app, YouTube API key, Kick app). With no keys the Top 25 is honestly empty. Discord has no public top-streamers list, so it is a publish destination only, never a source.
+- **Whop needs Wesley's account.** Join campaigns as Wesley, register them in `/admin` with rights confirmed, post the clip, then submit. Whop API submission additionally needs his user OAuth token; Content Rewards site campaigns submit through the worker/manual path.
 
 ## Auto-publish — how clips go out
 

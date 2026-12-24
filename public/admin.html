@@ -62,6 +62,37 @@
       <div id="clip-admin-list"><p class="note">Loading&hellip;</p></div>
     </section>
 
+
+    <section id="agent-section">
+      <h2>👑 Agent Clip Desk — Christy · Amber · Gunzz</h2>
+      <p class="note">One run pulls the Top 25 in five categories, queues the best-scored clip per category for credited posting + an original MP4 promo, and creates Whop jobs only for eligible best-scored clips on joined campaigns.</p>
+      <div class="row">
+        <button class="btn" id="agent-run-btn" type="button">Run Christy, Amber &amp; Gunzz</button>
+        <button class="btn ghost" id="agent-jobs-btn" type="button">Load agent jobs</button>
+      </div>
+      <div id="agent-status" class="note" role="status"></div>
+      <div id="agent-job-list"></div>
+      <h3>Register a joined Whop / Content Rewards campaign</h3>
+      <form id="whop-form">
+        <label for="whop-title">Campaign title</label>
+        <input id="whop-title" type="text" maxlength="200" required>
+        <label for="whop-id">Whop bounty ID (bnty_… — leave blank for contentrewards.com)</label>
+        <input id="whop-id" type="text" maxlength="120">
+        <label for="whop-url">Campaign URL</label>
+        <input id="whop-url" type="url" maxlength="1000">
+        <label for="whop-category">Category (gta, fortnite, call-of-duty, just-chatting-irl, minecraft — blank = any)</label>
+        <input id="whop-category" type="text" maxlength="60">
+        <label for="whop-keywords">Keywords (comma separated)</label>
+        <input id="whop-keywords" type="text" maxlength="300">
+        <label for="whop-min">Minimum score (only best-scored clips submit)</label>
+        <input id="whop-min" type="number" min="0" max="100" value="70">
+        <label><input id="whop-joined" type="checkbox"> Wesley joined this campaign</label>
+        <label><input id="whop-rights" type="checkbox"> Campaign source / clipping rights confirmed</label>
+        <div><button class="btn" type="submit">Save campaign</button></div>
+        <div id="whop-status" class="note" role="status"></div>
+      </form>
+    </section>
+
     <section id="twin-section" class="hidden">
       <h2>Ask Twin</h2>
       <p class="note" id="twin-clip-label"></p>
@@ -266,6 +297,55 @@
   });
 
   if (token) showPanel(true);
+
+  async function loadAgentJobs() {
+    var box = document.getElementById('agent-job-list');
+    try {
+      var r = await fetch('/api/admin/agent-jobs', { headers: headers() });
+      var data = await r.json().catch(function () { return []; });
+      if (!r.ok) { box.innerHTML = '<p class="note">' + esc(data.error || 'Agent jobs could not load.') + '</p>'; return; }
+      if (!data.length) { box.innerHTML = '<p class="note">No agent jobs yet — run the desk.</p>'; return; }
+      box.innerHTML = data.slice(0, 50).map(function (j) {
+        return '<div class="item"><h3>' + esc(j.agent) + ' · ' + esc(j.type) + ' · ' + esc(j.status) + ' · score ' + esc(String(j.score)) + '</h3>' +
+          '<p>' + esc(j.gamer) + ' — ' + esc(j.title) + ' (' + esc(j.category) + ')</p>' +
+          (j.clipUrl ? '<p><a href="' + esc(j.clipUrl) + '" target="_blank" rel="noopener">Original clip</a></p>' : '') +
+          (j.campaignTitle ? '<p>Campaign: ' + esc(j.campaignTitle) + '</p>' : '') +
+          '<p class="note">' + esc(j.note || '') + '</p></div>';
+      }).join('');
+    } catch (err) { box.innerHTML = '<p class="note">Agent jobs could not load.</p>'; }
+  }
+  document.getElementById('agent-jobs-btn').addEventListener('click', loadAgentJobs);
+  document.getElementById('agent-run-btn').addEventListener('click', async function () {
+    var st = document.getElementById('agent-status');
+    st.textContent = 'Agents are finding live clips…';
+    try {
+      var r = await fetch('/api/admin/agents/run', { method: 'POST', headers: headers(), body: '{}' });
+      var data = await r.json().catch(function () { return {}; });
+      if (!r.ok) { st.textContent = data.error || 'Agent run failed.'; return; }
+      st.textContent = 'Run done: ' + data.jobsCreated + ' agent jobs, ' + data.publishJobsCreated + ' publish jobs, ' + data.whopJobsCreated + ' Whop jobs. ' + (data.blockers || []).join(' ');
+      loadAgentJobs();
+    } catch (err) { st.textContent = 'Agent run failed — try again.'; }
+  });
+  document.getElementById('whop-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var st = document.getElementById('whop-status');
+    var body = {
+      title: document.getElementById('whop-title').value.trim(),
+      campaignId: document.getElementById('whop-id').value.trim(),
+      url: document.getElementById('whop-url').value.trim(),
+      category: document.getElementById('whop-category').value.trim(),
+      keywords: document.getElementById('whop-keywords').value.trim(),
+      minScore: Number(document.getElementById('whop-min').value || 70),
+      joined: document.getElementById('whop-joined').checked,
+      rightsConfirmed: document.getElementById('whop-rights').checked
+    };
+    try {
+      var r = await fetch('/api/admin/whop/campaigns', { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+      var data = await r.json().catch(function () { return {}; });
+      st.textContent = r.ok ? 'Campaign saved.' : (data.error || 'Campaign did not save.');
+      if (r.ok) e.target.reset();
+    } catch (err) { st.textContent = 'Campaign did not save.'; }
+  });
 })();
 </script>
 </body>

@@ -1,9 +1,12 @@
-// Dolo45 Clips — Top 3 streamers engine.
+// Dolo45 Clips — Top 25-by-category + Top 3 streamers engine.
 //
-// Finds the top live streamers across Twitch, YouTube and Kick in the
-// popular games — GTA, Fortnite and Call of Duty first, plus whatever
-// else is hot — ranks them by live viewers, takes the overall top 3,
-// and pulls each one's best clips. Results refresh every 15 minutes.
+// Finds live streamers across Twitch, YouTube and Kick, ranks the
+// Top 25 in each of the five agent categories (GTA, Fortnite, Call
+// of Duty/Warzone, Just Chatting/IRL, Minecraft), keeps the legacy
+// overall Top 3, and pulls each ranked streamer's best existing
+// clips where the platform API offers them. Christy, Amber and
+// Gunzz are attached as the named agent lanes (see src/agents.js).
+// Results are cached (default 15 minutes).
 //
 // HONEST LIMITS, stated in code so nobody forgets them:
 // - Every source needs free API keys from Wesley's own accounts
@@ -23,6 +26,8 @@
 //   here at all — Discord is a publish destination (see publisher.js).
 'use strict';
 
+const { CATEGORIES, categoryForGame, agentById, captionFor, scoreClip } = require('./agents');
+
 const CACHE_TTL_MS = 15 * 60 * 1000;
 
 // Focus games first — GTA, Fortnite, Call of Duty — then anything else
@@ -40,15 +45,78 @@ function toInt(v, fallback) {
 
 // One streamer, one shape, whatever platform found them.
 function streamer(platform, fields) {
+  const category = categoryForGame(fields.game);
   return {
     platform,
     name: String(fields.name || ''),
     game: String(fields.game || ''),
     viewers: toInt(fields.viewers, 0),
     focus: isFocusGame(fields.game),
+    category: category ? category.id : '',
+    categoryName: category ? category.name : '',
+    agent: category ? category.lead : '',
+    supportAgent: category ? category.support : '',
+    isLive: true,
+    startedAt: fields.startedAt || null,
+    thumbnailUrl: String(fields.thumbnailUrl || ''),
     streamUrl: String(fields.streamUrl || ''),
     clips: Array.isArray(fields.clips) ? fields.clips : [],
+    // Found footage stays credited/linked. Re-uploading somebody
+    // else's clip needs their or the campaign's permission first.
+    rightsStatus: 'link-only-needs-permission-to-reupload',
+    _broadcasterId: fields.broadcasterId || '',
+    _channelId: fields.channelId || '',
   };
+}
+
+function bestClipOf(s, rank) {
+  if (!s || !Array.isArray(s.clips) || !s.clips.length) return null;
+  const clip = [...s.clips].sort((a, b) => toInt(b.views, 0) - toInt(a.views, 0))[0];
+  return { ...clip, score: scoreClip({ ...s, rank: rank || s.rank || 25 }, clip), caption: captionFor(s, clip) };
+}
+
+function decorate(s, rank) {
+  const { _broadcasterId, _channelId, ...rest } = s;
+  return { ...rest, rank, bestClip: bestClipOf(s, rank) };
+}
+
+// Dedupe the same streamer reported twice by one platform, keeping
+// the row with the most viewers (and any clips already pulled).
+function dedupeStreams(streams) {
+  const byKey = new Map();
+  for (const s of streams) {
+    const key = `${s.platform}:${String(s.name).toLowerCase()}`;
+    const prev = byKey.get(key);
+    if (!prev || s.viewers > prev.viewers || (!prev.clips.length && s.clips.length)) byKey.set(key, s);
+  }
+  return [...byKey.values()];
+}
+
+// Top 25 live streamers in each of the five agent categories.
+function rankCategories(streams, limit) {
+  const n = limit || 25;
+  const all = dedupeStreams(streams);
+  return CATEGORIES.map((cat) => {
+    const rows = all
+      .filter((s) => s.category === cat.id)
+      .sort((a, b) => b.viewers - a.viewers || String(a.name).localeCompare(String(b.name)))
+      .slice(0, n)
+      .map((s, i) => decorate(s, i + 1));
+    const lead = agentById(cat.lead);
+    const support = agentById(cat.support);
+    return {
+      id: cat.id,
+      name: cat.name,
+      limit: n,
+      count: rows.length,
+      agent: cat.lead,
+      agentName: lead ? lead.name : cat.lead,
+      supportAgent: cat.support,
+      supportAgentName: support ? support.name : cat.support,
+      brief: cat.brief,
+      streamers: rows,
+    };
+  });
 }
 
 // Rank by live viewers, most first; focus games win ties. Take n.
@@ -58,7 +126,7 @@ function rankTopStreams(streams, n) {
     if (b.focus !== a.focus) return b.focus ? 1 : -1;
     return String(a.name).localeCompare(String(b.name));
   });
-  return sorted.slice(0, n || 3).map((s, i) => ({ ...s, rank: i + 1 }));
+  return sorted.slice(0, n || 3).map((s, i) => decorate(s, i + 1));
 }
 
 function daysAgoIso(days) {
@@ -100,34 +168,20 @@ async function fetchTwitchTop(cfg, fetchImpl) {
     const streamsRes = await fetchImpl('https://api.twitch.tv/helix/streams?first=100', { headers });
     const streamsBody = await jsonOrThrow(streamsRes, 'Twitch streams');
     const rows = Array.isArray(streamsBody.data) ? streamsBody.data : [];
-    // Clips only for the top 10 by viewers — keeps API calls bounded.
-    const topRows = [...rows]
-      .sort((a, b) => toInt(b.viewer_count, 0) - toInt(a.viewer_count, 0))
-      .slice(0, 10);
-    const started = daysAgoIso(7);
-    const ended = new Date().toISOString();
-    const clipsById = {};
-    await Promise.all(topRows.map(async (row) => {
-      try {
-        const url = `https://api.twitch.tv/helix/clips?broadcaster_id=${encodeURIComponent(row.user_id)}&first=5&started_at=${encodeURIComponent(started)}&ended_at=${encodeURIComponent(ended)}`;
-        const r = await fetchImpl(url, { headers });
-        const b = await jsonOrThrow(r, 'Twitch clips');
-        const clips = (Array.isArray(b.data) ? b.data : [])
-          .sort((a, c) => toInt(c.view_count, 0) - toInt(a.view_count, 0))
-          .map((c) => ({ title: String(c.title || ''), url: String(c.url || ''), views: toInt(c.view_count, 0) }));
-        clipsById[row.user_id] = clips;
-      } catch (e) {
-        clipsById[row.user_id] = [];
-      }
-    }));
-    const streams = topRows.map((row) => streamer('twitch', {
+    // Keep the full live list for Top 25-by-category ranking. Clips
+    // are pulled afterwards, only for streamers who actually rank,
+    // so API calls stay bounded (see enrichRankedClips).
+    const streams = rows.map((row) => streamer('twitch', {
       name: row.user_name || row.user_login,
       game: row.game_name,
       viewers: row.viewer_count,
+      startedAt: row.started_at || null,
+      thumbnailUrl: String(row.thumbnail_url || '').replace('{width}', '640').replace('{height}', '360'),
       streamUrl: `https://www.twitch.tv/${row.user_login}`,
-      clips: clipsById[row.user_id] || [],
+      broadcasterId: row.user_id || '',
+      clips: [],
     }));
-    return { platform: 'twitch', status: 'ok', detail: '', streams };
+    return { platform: 'twitch', status: 'ok', detail: '', streams, _headers: headers };
   } catch (err) {
     return { platform: 'twitch', status: 'error', detail: String(err.message || err), streams: [] };
   }
@@ -135,12 +189,7 @@ async function fetchTwitchTop(cfg, fetchImpl) {
 
 // --------------------------------------------------------------- YouTube
 // Data API v3: search live videos per game, then read viewer counts.
-const YOUTUBE_QUERIES = [
-  { q: 'GTA V live', game: 'Grand Theft Auto V' },
-  { q: 'Fortnite live', game: 'Fortnite' },
-  { q: 'Call of Duty live', game: 'Call of Duty' },
-  { q: 'gaming live stream', game: '' },
-];
+const YOUTUBE_QUERIES = CATEGORIES.map((c) => ({ q: c.youtubeQuery, game: c.name, category: c.id }));
 
 async function fetchYouTubeTop(cfg, fetchImpl) {
   if (!cfg.youtubeApiKey) {
@@ -151,7 +200,7 @@ async function fetchYouTubeTop(cfg, fetchImpl) {
     const videoIds = [];
     const gameByVideo = {};
     for (const query of YOUTUBE_QUERIES) {
-      const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&eventType=live&maxResults=10&q=${encodeURIComponent(query.q)}&key=${encodeURIComponent(key)}`;
+      const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&eventType=live&maxResults=25&q=${encodeURIComponent(query.q)}&key=${encodeURIComponent(key)}`;
       const res = await fetchImpl(url);
       const body = await jsonOrThrow(res, 'YouTube search');
       for (const item of Array.isArray(body.items) ? body.items : []) {
@@ -174,29 +223,14 @@ async function fetchYouTubeTop(cfg, fetchImpl) {
         name: meta.channelTitle || (v.snippet && v.snippet.channelTitle) || '',
         game,
         viewers,
+        startedAt: live.actualStartTime || null,
+        thumbnailUrl: (v.snippet && v.snippet.thumbnails && v.snippet.thumbnails.high && v.snippet.thumbnails.high.url) || '',
         streamUrl: `https://www.youtube.com/watch?v=${v.id}`,
+        channelId: meta.channelId || '',
         clips: [],
       }));
-      streams[streams.length - 1]._channelId = meta.channelId;
     }
-    // Best clips = the channel's most-viewed recent videos, top 5 live
-    // channels only (keeps quota low: one search call per channel).
-    const topForClips = [...streams].sort((a, b) => b.viewers - a.viewers).slice(0, 5);
-    await Promise.all(topForClips.map(async (s) => {
-      try {
-        const since = daysAgoIso(30);
-        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${encodeURIComponent(s._channelId)}&order=viewCount&type=video&publishedAfter=${encodeURIComponent(since)}&maxResults=5&key=${encodeURIComponent(key)}`;
-        const r = await fetchImpl(url);
-        const b = await jsonOrThrow(r, 'YouTube channel videos');
-        s.clips = (Array.isArray(b.items) ? b.items : [])
-          .filter((it) => it.id && it.id.videoId)
-          .map((it) => ({ title: String((it.snippet && it.snippet.title) || ''), url: `https://www.youtube.com/watch?v=${it.id.videoId}`, views: 0 }));
-      } catch (e) {
-        s.clips = [];
-      }
-      delete s._channelId;
-    }));
-    streams.forEach((s) => delete s._channelId);
+    // Best clips are pulled after ranking (enrichRankedClips).
     return { platform: 'youtube', status: 'ok', detail: '', streams };
   } catch (err) {
     return { platform: 'youtube', status: 'error', detail: String(err.message || err), streams: [] };
@@ -237,6 +271,8 @@ async function fetchKickTop(cfg, fetchImpl) {
       name: (row.broadcaster && row.broadcaster.username) || row.slug || '',
       game: (row.category && row.category.name) || '',
       viewers: row.viewer_count,
+      startedAt: row.started_at || row.start_time || null,
+      thumbnailUrl: (row.thumbnail && (row.thumbnail.src || row.thumbnail.url)) || '',
       streamUrl: `https://kick.com/${(row.broadcaster && row.broadcaster.slug) || row.slug || ''}`,
       clips: [],
     }));
@@ -246,6 +282,47 @@ async function fetchKickTop(cfg, fetchImpl) {
   }
 }
 
+// ------------------------------------------------------- Clip enrich
+// Pull best existing clips only for streamers who rank in a category
+// Top 25, capped at the top 5 per category to bound API quota.
+// Everyone else still carries their real live link. Kick has no
+// clips API, so Kick rows keep clips: [] and link to the channel.
+async function enrichRankedClips(cfg, fetchFn, results, all, categories) {
+  const selected = new Map();
+  for (const cat of categories) {
+    for (const row of cat.streamers.slice(0, 5)) {
+      selected.set(`${row.platform}:${String(row.name).toLowerCase()}`, row);
+    }
+  }
+  const twitch = results.find((r) => r.platform === 'twitch');
+  const started = daysAgoIso(7);
+  const ended = new Date().toISOString();
+  await Promise.all(all
+    .filter((s) => selected.has(`${s.platform}:${String(s.name).toLowerCase()}`))
+    .map(async (s) => {
+      try {
+        if (s.platform === 'twitch' && s._broadcasterId && twitch && twitch._headers) {
+          const url = `https://api.twitch.tv/helix/clips?broadcaster_id=${encodeURIComponent(s._broadcasterId)}&first=5&started_at=${encodeURIComponent(started)}&ended_at=${encodeURIComponent(ended)}`;
+          const r = await fetchFn(url, { headers: twitch._headers });
+          const b = await jsonOrThrow(r, 'Twitch clips');
+          s.clips = (Array.isArray(b.data) ? b.data : [])
+            .sort((a, c) => toInt(c.view_count, 0) - toInt(a.view_count, 0))
+            .map((c) => ({ title: String(c.title || ''), url: String(c.url || ''), views: toInt(c.view_count, 0), thumbnailUrl: String(c.thumbnail_url || '') }));
+        } else if (s.platform === 'youtube' && s._channelId && cfg.youtubeApiKey) {
+          const since = daysAgoIso(30);
+          const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&channelId=${encodeURIComponent(s._channelId)}&order=viewCount&type=video&publishedAfter=${encodeURIComponent(since)}&maxResults=5&key=${encodeURIComponent(cfg.youtubeApiKey)}`;
+          const r = await fetchFn(url);
+          const b = await jsonOrThrow(r, 'YouTube channel videos');
+          s.clips = (Array.isArray(b.items) ? b.items : [])
+            .filter((it) => it.id && it.id.videoId)
+            .map((it) => ({ title: String((it.snippet && it.snippet.title) || ''), url: `https://www.youtube.com/watch?v=${it.id.videoId}`, views: 0 }));
+        }
+      } catch (e) {
+        s.clips = s.clips || [];
+      }
+    }));
+}
+
 // ----------------------------------------------------------------- Cache
 let cache = { data: null, at: 0 };
 
@@ -253,23 +330,33 @@ function clearTopCache() {
   cache = { data: null, at: 0 };
 }
 
-// Runs every source, ranks across platforms, takes the top 3.
-// fetchImpl defaults to global fetch; tests pass a stub.
+// Runs every source, ranks Top 25 per agent category plus the legacy
+// overall Top 3. With no keys every source reports not-configured
+// and every list is honestly empty.
 async function getTopStreamers(cfg, fetchImpl, opts) {
   const fetchFn = fetchImpl || fetch;
   const force = Boolean(opts && opts.force);
-  if (!force && cache.data && Date.now() - cache.at < CACHE_TTL_MS) return cache.data;
+  const ttl = (cfg && cfg.topCacheMinutes ? cfg.topCacheMinutes * 60 * 1000 : CACHE_TTL_MS);
+  if (!force && cache.data && Date.now() - cache.at < ttl) return cache.data;
   const results = await Promise.all([
     fetchTwitchTop(cfg, fetchFn),
     fetchYouTubeTop(cfg, fetchFn),
     fetchKickTop(cfg, fetchFn),
   ]);
-  const all = results.flatMap((r) => r.streams);
-  const top = rankTopStreams(all, 3);
+  const all = dedupeStreams(results.flatMap((r) => r.streams));
+  const preliminary = rankCategories(all, 25);
+  await enrichRankedClips(cfg, fetchFn, results, all, preliminary);
+  const categories = rankCategories(all, 25);
+  const top25 = rankTopStreams(all, 25);
+  const top = top25.slice(0, 3);
   const data = {
     updatedAt: new Date().toISOString(),
     top,
+    top25,
+    categories,
+    categoryLimit: 25,
     sources: results.map((r) => ({ platform: r.platform, status: r.status, detail: r.detail, streams: r.streams.length })),
+    honesty: 'Live rows and clips come from official Twitch/YouTube/Kick APIs only. No keys = empty lists, never invented streamers or footage. Found clips are credited links; re-upload needs permission.',
   };
   cache = { data, at: Date.now() };
   return data;
@@ -278,7 +365,11 @@ async function getTopStreamers(cfg, fetchImpl, opts) {
 module.exports = {
   CACHE_TTL_MS,
   isFocusGame,
+  streamer,
   rankTopStreams,
+  rankCategories,
+  dedupeStreams,
+  bestClipOf,
   fetchTwitchTop,
   fetchYouTubeTop,
   fetchKickTop,

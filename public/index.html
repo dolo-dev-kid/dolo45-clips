@@ -55,6 +55,14 @@
   .top3 .viewers { color: var(--muted); font-size: .9rem; }
   .top3 .best { margin-top: 8px; }
   .top3 .best a { display: block; margin-top: 4px; }
+  .agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .agent-card { background: var(--card); border: 1px solid var(--gold-dim); border-radius: 12px; padding: 14px; }
+  .agent-card video { width: 100%; aspect-ratio: 9/16; object-fit: cover; border-radius: 10px; background: #000; border: 2px solid var(--gold-dim); }
+  .agent-card h3 { margin: 12px 0 4px; color: var(--gold); }
+  .cat { background: var(--card); border: 1px solid var(--gold-dim); border-radius: 10px; padding: 14px 18px; margin-bottom: 12px; }
+  .cat ol { margin: 8px 0 0; padding-left: 22px; }
+  .cat li { margin: 6px 0; }
+  .score { color: var(--gold); font-weight: bold; }
   .channel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px; margin-bottom: 10px; }
   .channel .cname { font-weight: bold; }
   .channel .status { float: right; font-size: .85rem; font-weight: bold; }
@@ -83,8 +91,38 @@
 
   <section id="top-streamers">
     <h2>Top 3 Streamers Right Now</h2>
-    <p class="note">The program watches YouTube, Twitch and Kick across the popular games — GTA, Fortnite, Call of Duty and whatever else is hot — and pulls the best clips from the top 3 live streamers. Refreshes every 15 minutes.</p>
+    <p class="note">Christy, Amber and Gunzz watch YouTube, Twitch and Kick live, rank the Top 25 in five categories below, and pull each ranked streamer's best existing clips. Real API data only — no keys, no fake streamers.</p>
     <div id="top3-list"><p class="note">Checking who is live&hellip;</p></div>
+  </section>
+
+
+  <section id="agent-desk">
+    <h2>👑 Agent Clip Desk — Christy · Amber · Gunzz</h2>
+    <p class="note">The agents find the best real live clips, score them, queue credited link posts and original MP4 promos, and submit only the best-scored clip per category to joined Whop / Content Rewards campaigns. Found footage is never re-uploaded without permission.</p>
+    <div class="agents">
+      <div class="agent-card">
+        <video controls playsinline preload="metadata" poster="/images/christy.jpg" src="/videos/christy.mp4"></video>
+        <h3>Christy</h3>
+        <p>Just Chatting / IRL lane — captions, credit and community. Supports GTA and Minecraft.</p>
+      </div>
+      <div class="agent-card">
+        <video controls playsinline preload="metadata" poster="/images/amber.jpg" src="/videos/amber.mp4"></video>
+        <h3>Amber</h3>
+        <p>Fortnite / Minecraft lane — trend watch and best-clip picker. Supports Call of Duty and IRL.</p>
+      </div>
+      <div class="agent-card">
+        <video controls playsinline preload="metadata" poster="/images/gunzz.jpg" src="/videos/gunzz.mp4"></video>
+        <h3>Gunzz</h3>
+        <p>GTA / Call of Duty lane — gameplay scout and quality check. Supports Fortnite.</p>
+      </div>
+    </div>
+    <p class="note" id="whop-status">Checking Whop / Content Rewards status…</p>
+  </section>
+
+  <section id="top25">
+    <h2>Top 25 Live — Five Categories</h2>
+    <p class="note">GTA · Fortnite · Call of Duty/Warzone · Just Chatting/IRL · Minecraft. Ranked by live viewers from official Twitch, YouTube and Kick APIs.</p>
+    <div id="top25-list"><p class="note">Checking who is live…</p></div>
   </section>
 
   <section id="submit">
@@ -453,7 +491,54 @@
     }
   });
 
+
+  async function loadAgents() {
+    try {
+      var r = await fetch('/api/agents');
+      if (!r.ok) return;
+      var data = await r.json();
+      var el = document.getElementById('whop-status');
+      if (el && data.whop) {
+        el.textContent = data.whop.canSubmitWhopBounty
+          ? 'Whop: user OAuth connected — best-scored clips (score ' + data.whop.minScore + '+) can submit to joined campaigns.'
+          : 'Whop blocker: ' + data.whop.blocker + ' Best-scored clips still queue here until Wesley connects it.';
+      }
+    } catch (err) {}
+  }
+
+  async function loadTop25() {
+    var box = document.getElementById('top25-list');
+    try {
+      var r = await fetch('/api/top25');
+      if (!r.ok) { box.innerHTML = '<p class="note">Top 25 could not load right now.</p>'; return; }
+      var data = await r.json();
+      var any = (data.categories || []).some(function (c) { return c.count > 0; });
+      if (!any) {
+        var missing = (data.sources || []).filter(function (x) { return x.status !== 'ok'; })
+          .map(function (x) { return x.platform + ': ' + x.detail; }).join(' ');
+        box.innerHTML = '<p class="note">No live rankings yet — the agents need Twitch, YouTube and Kick API keys in Render first. ' + esc(missing) + '</p>';
+        return;
+      }
+      box.innerHTML = data.categories.map(function (cat) {
+        var rows = (cat.streamers || []).map(function (t) {
+          var clip = t.bestClip && t.bestClip.url
+            ? ' · <a href="' + esc(t.bestClip.url) + '" target="_blank" rel="noopener">Best clip</a> <span class="score">score ' + esc(String(t.bestClip.score)) + '</span>'
+            : '';
+          return '<li><strong>' + esc(t.name) + '</strong> <span class="platform">' + esc(t.platform) + '</span> — ' +
+            Number(t.viewers || 0).toLocaleString() + ' watching · <a href="' + esc(t.streamUrl) + '" target="_blank" rel="noopener">Watch live</a>' + clip + '</li>';
+        }).join('');
+        return '<div class="cat"><h3>' + esc(cat.name) + ' — led by ' + esc(cat.agentName) + ' (' + cat.count + '/25)</h3>' +
+          '<p class="note">' + esc(cat.brief) + '</p>' +
+          (rows ? '<ol>' + rows + '</ol>' : '<p class="note">Nobody ranked live in this category right now.</p>') + '</div>';
+      }).join('');
+    } catch (err) {
+      box.innerHTML = '<p class="note">Top 25 could not load right now.</p>';
+    }
+  }
+
   loadTop3();
+  loadAgents();
+  loadTop25();
   loadChannels();
   loadProfiles();
   loadClips();
