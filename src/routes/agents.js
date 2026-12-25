@@ -20,6 +20,7 @@ const { runAgentDesk } = require('../agentDesk');
 const { whopStatus, listWhopCampaigns } = require('../whop');
 const { aiStatus, agentChat } = require('../ai');
 const { summarize } = require('../analytics');
+const { referralSummary } = require('../track');
 const { Clip } = require('../models');
 const { agentById } = require('../agents');
 
@@ -191,7 +192,9 @@ router.get('/admin/analytics', requireAdmin, async (req, res) => {
       AgentJob.find({}).sort({ createdAt: -1 }).limit(1000).lean(),
       Clip.find({}).select('_id').lean(),
     ]);
-    return res.json(summarize(jobs, clips));
+    const out = summarize(jobs, clips);
+    out.referrals = await referralSummary(req);
+    return res.json(out);
   } catch (err) {
     console.error('[dolo45-clips] analytics failed', err.message);
     return res.status(500).json({ error: 'Could not load analytics right now.' });

@@ -36,6 +36,7 @@ app.use('/api', require('./src/routes/top'));
 app.use('/api', require('./src/routes/agents'));
 app.use('/api', require('./src/routes/publish'));
 app.use('/api', require('./src/routes/profiles'));
+app.use('/api', require('./src/routes/track'));
 app.use('/api/admin', require('./src/routes/admin'));
 
 // Admin page — explicit route so /admin serves admin.html

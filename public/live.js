@@ -103,3 +103,6 @@
     }).catch(function(){});
   });
 })();
+
+// --- Proprietary analytics beacon (Legendary Legacy, 25 Dec 2026) ---
+(function(){try{var q=new URLSearchParams(location.search);var ref=(q.get('ref')||'').toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,24);if(ref)localStorage.setItem('ll_ref',ref);ref=localStorage.getItem('ll_ref')||'DOLO45';var v=localStorage.getItem('ll_vid');if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('ll_vid',v)}fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'visit',ref:ref,item:location.pathname,visitor:v}),keepalive:true}).catch(function(){});}catch(e){}})();
